@@ -43,7 +43,9 @@ const server = createServer(async (req, res) => {
         return
     }
     if (!url.searchParams.get('code')) {
-        res.writeHead(400).end('Authorization declined.')
+        const reason = url.searchParams.get('error') || 'authorization code missing'
+        res.writeHead(400).end('Spotify authorization was not completed. Check Terminal.')
+        console.error(`Spotify authorization failed: ${reason}`)
         server.close()
         return
     }
@@ -62,7 +64,11 @@ const server = createServer(async (req, res) => {
             }),
             signal: AbortSignal.timeout(15000),
         })
-        if (!r.ok) throw new Error('Spotify token exchange failed')
+        if (!r.ok) {
+            const body = await r.json().catch(() => ({}))
+            const code = typeof body.error === 'string' ? body.error : 'unknown_error'
+            throw new Error(`Spotify token exchange returned HTTP ${r.status}: ${code}`)
+        }
         const data = await r.json()
         if (!data.refresh_token) throw new Error('No refresh token returned')
         writeFileSync(
@@ -74,11 +80,13 @@ const server = createServer(async (req, res) => {
         console.log(
             'Saved credentials to .env.spotify.local (owner-readable only). Add these values as sensitive Production variables in Vercel, then redeploy. Delete the local file after transferring them. Never commit or share this file.',
         )
-    } catch {
+    } catch (error) {
         res.writeHead(500).end('Connection failed. Check Terminal.')
-        console.error(
-            'Connection failed. If .env.spotify.local already exists, move it securely before trying again.',
-        )
+        if (error?.code === 'EEXIST') console.error('Credentials file already exists. Move it securely before retrying.')
+        else if (error?.name === 'TimeoutError' || error?.name === 'AbortError') console.error('Spotify token request timed out. Retry the connection.')
+        else if (error?.message?.startsWith('Spotify token exchange returned')) console.error(error.message)
+        else if (error?.message === 'No refresh token returned') console.error(error.message)
+        else console.error(`Connection failed (${error?.code || error?.name || 'unknown error'}). Check your connection and Spotify app settings.`)
     } finally {
         server.close()
     }
