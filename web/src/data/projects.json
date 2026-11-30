@@ -114,7 +114,7 @@
   {
     "repo": "employee-management-system",
     "title": "Employee Management System",
-    "description": "A role-based employee workspace covering attendance, payroll and record exports. A Streamlit interface connects to a Rust API and MySQL storage.",
+    "description": "Manage employee records, employment history and payslip PDFs through an admin workspace with search and audit logging. A Streamlit interface connects to a Rust API and PostgreSQL storage.",
     "category": "Tools \u00b7 Streamlit",
     "live": "",
     "private": false
