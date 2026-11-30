@@ -73,6 +73,7 @@
             const response=await fetch('/api/spotify',{signal:AbortSignal.timeout(15000)})
             if(!response.ok) throw new Error('Unavailable')
             const data=await response.json()
+            if (!root?.isConnected) return
             current=data.current || null;position=data.progress || 0;fetchedAt=Date.now();live=Boolean(data.playing)
             get('playing').dataset.live=String(live)
             get('track-title').replaceChildren()
@@ -87,6 +88,7 @@
             get('up-next').replaceChildren(...rows)
             progress()
         } catch {
+            if (!root?.isConnected) return
             live=false;current=null;get('playing').dataset.live='false'
             get('track-title').textContent='Listening temporarily unavailable';progress()
         } finally {busy=false}
