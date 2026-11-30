@@ -116,13 +116,14 @@ export default async function handler(req, res) {
                     .filter(Boolean),
                 playlists: playlistCache.items,
             })
-    } catch {
+    } catch (error) {
         res.setHeader('Cache-Control', 'no-store')
         return res
             .status(200)
             .json({
                 connected: false,
                 unavailable: true,
+                reason: /^Spotify (token|API) HTTP [0-9]{3}$/.test(error?.message || '') ? error.message : (error?.name === 'TimeoutError' ? 'Timeout' : 'Network or configuration error'),
                 profile,
                 playlists: playlistCache.items,
             })
