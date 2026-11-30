@@ -217,7 +217,7 @@ const { framed = true } = Astro.props
         display: none !important;
     }
     /* Promote [a]bout → from inline CTA to a second border chip on the
-       intro card (top-right) so the Sam Foreman chip owns the top-left
+       intro card (top-right) so the Sam Ranjith Paul chip owns the top-left
        and the about affordance mirrors it. Hidden from the title row so
        it doesn't leave dead space, then re-injected as a positioned clone. */
     .wbl-root.framed :global(#intro-widget .iw-title-row) {
@@ -687,7 +687,7 @@ const { framed = true } = Astro.props
             } else if (src?.querySelector('u')) {
                 badge.innerHTML = src.innerHTML.replace(/<\/u>\s+/g, '</u>')
             } else if (label) {
-                // Keep single spaces (e.g. "Sam Foreman"); \s+→'' collapsed it to "SamForeman"
+                // Keep single spaces (e.g. "Sam Ranjith Paul"); \s+→'' collapsed it to "SamForeman"
                 badge.textContent = label.replace(/\s+/g, ' ').trim()
             } else if (src) {
                 // Fallback: reconstruct from childNodes so the icon entity keeps its gap

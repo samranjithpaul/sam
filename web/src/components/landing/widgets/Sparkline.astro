@@ -41,12 +41,12 @@ function sparkline(data: number[]): string {
 
     <column gap-="0">
         <row gap-="1" class="spark-row">
-            <span class="spark-label">posts</span>
+            <span class="spark-label">projects</span>
             <span class="spark-line green">{sparkline(postsData)}</span>
             <span class="spark-val">{postsData[postsData.length - 1]}</span>
         </row>
         <row gap-="1" class="spark-row">
-            <span class="spark-label">talks</span>
+            <span class="spark-label">training</span>
             <span class="spark-line blue">{sparkline(talksData)}</span>
             <span class="spark-val">{talksData[talksData.length - 1]}</span>
         </row>

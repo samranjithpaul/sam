@@ -65,134 +65,7 @@ const getPageYear = (page: CollectionEntry<'docs'>, slug: string) => {
     return year && yearPattern.test(year) ? year : null
 }
 
-const talkExternalLinks = [
-    {
-        year: '2024',
-        month: '03',
-        title: 'Parallel Training Techniques',
-        href: 'https://github.com/saforem2/parallel-training-slides',
-        event: 'AI-4-Science Training Series',
-    },
-    {
-        year: '2024',
-        month: '02',
-        title: 'LLMs from Scratch',
-        href: 'https://saforem2.github.io/llm-workshop-talk',
-        event: 'LLM Tutorial Workshop',
-    },
-    {
-        year: '2023',
-        month: '11',
-        title: 'Creating Small(-ish) LLMs',
-        href: 'https://saforem2.github.io/LLM-tutorial',
-        event: 'LLM Tutorial Workshop (1)',
-    },
-    {
-        year: '2023',
-        month: '10',
-        title: 'Exascale Science on Aurora',
-        href: 'https://saforem2.github.io/oneapi-talk',
-        event: 'Intel oneAPI Workshop @ UIC',
-    },
-    {
-        year: '2023',
-        month: '10',
-        title: 'LLM Lunch Talk',
-        href: 'https://saforem2.github.io/llm-lunch-talk',
-        event: 'ALCF Hands On HPC Workshop',
-    },
-    {
-        year: '2023',
-        month: '08',
-        title: 'Scaling LLMs for Science',
-        href: 'https://saforem2.github.io/scaling4science',
-        event: 'Data-Intensive Computing + AI/ML at Scale',
-    },
-    {
-        year: '2023',
-        month: '07',
-        title: 'MLMC: Machine Learning Monte Carlo',
-        href: 'https://saforem2.github.io/lattice23',
-        event: 'Lattice 2023',
-    },
-    {
-        year: '2023',
-        month: '07',
-        title: 'Generative Modeling and Efficient Sampling',
-        href: 'https://saforem2.github.io/lqcd-pasc23/',
-        event: 'PASC23',
-    },
-    {
-        year: '2023',
-        month: '04',
-        title: 'Efficient Sampling for LGT',
-        href: 'https://saforem2.github.io/deep-fridays',
-        event: 'Deep Fridays @ U. Bologna',
-    },
-    {
-        year: '2022',
-        month: '11',
-        title: 'Large Scale Training',
-        href: 'https://saforem2.github.io/ai4sci-large-scale-training',
-        event: 'AI4Science on Supercomputers (ALCF)',
-    },
-    {
-        year: '2022',
-        month: '10',
-        title: 'Hyperparameter Management',
-        href: 'https://saforem2.github.io/hparam-management-sdl2022/',
-        event: 'ALCF SDL Workshop',
-    },
-    {
-        year: '2022',
-        month: '08',
-        title: 'Statistical Learning',
-        href: 'https://saforem2.github.io/ATPESC-StatisticalLearning',
-        event: 'ATPESC 2022',
-    },
-    {
-        year: '2022',
-        month: '05',
-        title: 'Scientific Data Science: An Emerging Symbiosis',
-        href: 'https://saforem2.github.io/anl-job-talk/',
-        event: 'ANL',
-    },
-    {
-        year: '2022',
-        month: '03',
-        title: 'Machine Learning in HEP',
-        href: 'https://saforem2.github.io/physicsSeminar',
-        event: 'UNC Greensboro',
-    },
-    {
-        year: '2021',
-        month: '12',
-        title: 'Accelerated Sampling Methods for LGT',
-        href: 'https://saforem2.github.io/l2hmc-dwq25/',
-        event: 'DWQ @ 25 [BNL]',
-    },
-    {
-        year: '2021',
-        month: '09',
-        title: 'Training Topological Samplers for LGT',
-        href: 'https://saforem2.github.io/l2hmc_talk_ect2021',
-        event: 'ML4HEP, ECT* Trento',
-    },
-    {
-        year: '2021',
-        month: '05',
-        title: 'Deep Learning HMC for Improved Gauge Generation',
-        href: 'https://bit.ly/mainz21',
-        event: 'ML in LQCD Workshop',
-    },
-    {
-        year: '2020',
-        month: '02',
-        title: 'Machine Learning for Lattice QCD',
-        href: 'https://slides.com/samforeman/l2hmc-qcd/embed',
-        event: 'U. Iowa',
-    },
-]
+const talkExternalLinks: { year: string; month: string; title: string; href: string; event: string }[] = []
 
 const talkExternalByYear = talkExternalLinks.reduce((map, link) => {
     const group = map.get(link.year) ?? []
@@ -321,7 +194,7 @@ const ICON_ABOUT = '\u{f1028}'
             aria-label="Open command menu">&#xf120;</button
         >
         <a
-            href="https://github.com/saforem2/samf.sh"
+            href="https://github.com/samranjithpaul/sam"
             target="_blank"
             class="sidebar-action"
             title="GitHub">&#xe65b;</a
@@ -345,7 +218,7 @@ const ICON_ABOUT = '\u{f1028}'
     <div id="category-container">
         <div id="category-list" class="file-tree">
             <a href="/" class="tree-root" data-slug="root"
-                ><span class="tree-icon root-icon">{ICON_FOLDER_OPEN}</span> samf.sh</a
+                ><span class="tree-icon root-icon">{ICON_FOLDER_OPEN}</span> sam-ranjith-paul.vercel.app</a
             >
             {
                 categories.map(([slug, pages], catIdx) => {
@@ -1871,7 +1744,7 @@ const ICON_ABOUT = '\u{f1028}'
             // they live in #sidebar-actions, above #category-list in the DOM,
             // so they're naturally first in the flat nav list. Without them in
             // the query, focusing a toolbar button left j/k with no index in
-            // the list, so it reset to the first tree item (sam.onl) instead of
+            // the list, so it reset to the first tree item (sam-ranjith-paul.vercel.app) instead of
             // moving to the next button.
             // The inline TOC heading links (.sidebar-toc a.toc-heading, cloned
             // in after the active page leaf above) must be in the query too, or

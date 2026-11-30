@@ -8,10 +8,10 @@
     data-widget-card>
     <span is-="badge" class="ip-title"
         >&#xf202; [ <a
-            href="https://www.last.fm/user/saforem2/"
+            href="https://github.com/samranjithpaul"
             target="_blank">
             l</a
-        >]ast.fm
+        >]earning lab
     </span>
     <column box-="round" pad-="1" id="playing">
         <row class="np-row" style="align-items: center;">
@@ -36,9 +36,9 @@
     <column pad-="1 0" self-="grow" class="history-section">
         <row class="history-head" aria-hidden="true"
             ><span class="song-icon"></span><span class="col-track"
-                ><span>&#xf001;</span> track</span
-            ><span class="col-artist"><span>&#xf007;</span> artist</span><span
-                class="col-album"><span>&#xf001;</span> album</span
+                ><span>&#xf001;</span> project</span
+            ><span class="col-artist"><span>&#xf007;</span> tools</span><span
+                class="col-album"><span>&#xf001;</span> type</span
             ></row
         >
         <column id="up-next"></column>
@@ -46,13 +46,7 @@
 </column>
 
 <script type="module">
-    const lastfmData = {
-        baseURL:
-            'https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=',
-        user: 'saforem2',
-        apiKey: '1dbc15037c1fe71ce06acbb3f73adc75',
-        additional: '&format=json&limit=10',
-    }
+
 
     // Showcase renders two Player instances (Current + Proposed) with duplicate
     // ids. Scope lookups to the first #stats-widget so only one instance claims
@@ -168,18 +162,7 @@
         progressTimer = null
     }
 
-    const fetchDuration = async (artist, track) => {
-        if (!artist || !track) return 0
-        try {
-            const u = `https://ws.audioscrobbler.com/2.0/?method=track.getInfo&artist=${encodeURIComponent(artist)}&track=${encodeURIComponent(track)}&user=${lastfmData.user}&api_key=${lastfmData.apiKey}&format=json`
-            const r = await fetch(u)
-            if (!r.ok) return 0
-            const j = await r.json()
-            return Number(j?.track?.duration) || 0
-        } catch {
-            return 0
-        }
-    }
+    const fetchDuration = async () => 30000
 
     const setLive = (isLive) => {
         if (!playingEl) return
@@ -201,7 +184,7 @@
             trackAlbum.textContent = album
         }
         if (trackArtist) {
-            const artist = track?.artist?.['#text'] || 'Sam Foreman'
+            const artist = track?.artist?.['#text'] || 'Sam Ranjith Paul'
             trackArtist.textContent = artist
         }
         setLive(isLive)
@@ -231,17 +214,7 @@
 
     const setLastFM = async () => {
         try {
-            const url =
-                lastfmData.baseURL +
-                lastfmData.user +
-                '&api_key=' +
-                lastfmData.apiKey +
-                lastfmData.additional
-
-            const resp = await fetch(url)
-            if (!resp.ok) throw new Error('lastfm fetch failed')
-            const data = await resp.json()
-            const tracks = data?.recenttracks?.track ?? []
+            const tracks = [{"name": "AI Time Capsule", "artist": {"#text": "Next.js"}, "album": {"#text": "Project"}, "url": "/posts/ai-time-capsule", "@attr": {"nowplaying": "true"}}, {"name": "EphemeralTalk", "artist": {"#text": "React"}, "album": {"#text": "Project"}, "url": "/posts/ephemeraltalk", "@attr": {"nowplaying": "true"}}, {"name": "NeuroHire", "artist": {"#text": "Python"}, "album": {"#text": "Project"}, "url": "/posts/neurohire", "@attr": {"nowplaying": "true"}}, {"name": "Student Data Hub", "artist": {"#text": "MongoDB"}, "album": {"#text": "Project"}, "url": "/posts/student-data-hub", "@attr": {"nowplaying": "true"}}, {"name": "Payment Fraud Detection", "artist": {"#text": "Python"}, "album": {"#text": "Project"}, "url": "/posts/fraud-detection", "@attr": {"nowplaying": "true"}}, {"name": "Terminal Portfolio", "artist": {"#text": "Next.js"}, "album": {"#text": "Project"}, "url": "/posts/terminal-portfolio", "@attr": {"nowplaying": "true"}}]
             const [current, ...rest] = tracks
 
             // Render history before awaiting now-playing (which may fetch track duration)

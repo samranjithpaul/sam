@@ -475,7 +475,7 @@ const rehypePropagateTableStyle = () => {
 // https://astro.build/config
 export default defineConfig({
     devToolbar: { enabled: false },
-    site: 'https://samf.sh',
+    site: 'https://sam-ranjith-paul.vercel.app',
     compressHTML: false,
     markdown: {
         // gfm: true is Astro's default, but stating it explicitly here

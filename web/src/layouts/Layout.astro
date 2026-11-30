@@ -30,14 +30,12 @@ const {
     preloadCodeFont = true,
     deckTheme,
 } = Astro.props as Props
-const pageDescription = description || "Sam Foreman's Personal Website"
-const pageTitle = title || 'Sam Foreman'
-const ogImage = ogSlug
-    ? `https://samf.sh/og/${ogSlug}.png`
-    : 'https://samf.sh/social-card.png'
+const pageDescription = description || "Sam Ranjith Paul's Personal Website"
+const pageTitle = title || 'Sam Ranjith Paul'
+const ogImage = 'https://sam-ranjith-paul.vercel.app/sam-card.svg'
 // Canonical + per-page og:url, resolved against the configured site
-// (https://samf.sh) so they're correct regardless of which host served
-// the page (sam.onl, *.pages.dev preview builds, etc.).
+// (https://sam-ranjith-paul.vercel.app) so they're correct regardless of which host served
+// the page (sam-ranjith-paul.vercel.app, *.pages.dev preview builds, etc.).
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href
 const resolvedOgType = ogType ?? 'website'
 
@@ -86,66 +84,7 @@ const fontFaceCss = [
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
 
-        <!-- Google Analytics.
-             The dataLayer shim + gtag('config') run inline (they only
-             push to an array, ~0ms), so any early events queue
-             immediately. The 166 KB gtag.js fetch itself is deferred to
-             window 'load' (idle-callback fallback) instead of an async
-             <head> script: as an async head script it still landed
-             142ms of main-thread work inside the LCP window and competed
-             with first paint. Loading it after the page is interactive
-             keeps analytics fully intact (gtag.js drains the queued
-             dataLayer entries when it arrives) while taking it out of
-             the critical render path. -->
-        <script is:inline>
-            // GA's reference snippet REQUIRES the Arguments object
-            // (gtag.js inspects each dataLayer entry via [0]/[1] on the
-            // Arguments prototype; a plain Array from rest params gets
-            // silently dropped — see commit 54db951). Don't "fix" this
-            // back to (...args).
-            /* eslint-disable prefer-rest-params */
-            window.dataLayer = window.dataLayer || []
-            function gtag() {
-                dataLayer.push(arguments)
-            }
-            gtag('js', new Date())
-            gtag('config', 'G-RD883HJ1J2')
-            /* eslint-enable prefer-rest-params */
 
-            // Defer the gtag.js download until the page is loaded/idle so
-            // it doesn't compete with LCP. Guarded so it only injects once.
-            const loadGtag = function () {
-                if (window.__gtagLoaded) return
-                window.__gtagLoaded = true
-                const s = document.createElement('script')
-                s.async = true
-                s.src =
-                    'https://www.googletagmanager.com/gtag/js?id=G-RD883HJ1J2'
-                document.head.appendChild(s)
-            }
-            // requestIdleCallback's 2nd arg is an IdleRequestOptions object
-            // ({ timeout }), NOT a number — passing a bare `1` throws a
-            // TypeError, which previously killed the loader before it ran
-            // (gtag.js never injected, so no analytics were ever sent on
-            // any browser that supports rIC). Call each API with its
-            // correct signature, and always pass a timeout so a page that
-            // never goes idle still loads analytics.
-            const scheduleIdle = function (fn) {
-                if (window.requestIdleCallback) {
-                    window.requestIdleCallback(fn, { timeout: 3000 })
-                } else {
-                    window.setTimeout(fn, 1)
-                }
-            }
-            if (document.readyState === 'complete') {
-                // Page already loaded (e.g. bfcache restore): schedule idle.
-                scheduleIdle(loadGtag)
-            } else {
-                window.addEventListener('load', function () {
-                    scheduleIdle(loadGtag)
-                })
-            }
-        </script>
 
         <script is:inline>
             // Retired themes map to their nearest survivor rather than
@@ -180,7 +119,7 @@ const fontFaceCss = [
                 document.documentElement.dataset.deckTheme ??
                 (migratedTheme === 'auto'
                     ? systemTheme
-                    : (migratedTheme ?? systemTheme))
+                    : (migratedTheme ?? 'custom-light'))
             document.documentElement.setAttribute(
                 'data-webtui-theme',
                 resolvedTheme,
@@ -280,7 +219,7 @@ const fontFaceCss = [
                             : 'custom-light'
                         html.setAttribute(
                             'data-webtui-theme',
-                            migrated === 'auto' ? sys : (migrated ?? sys),
+                            migrated === 'auto' ? sys : (migrated ?? 'custom-light'),
                         )
                     }
                 }
@@ -305,24 +244,24 @@ const fontFaceCss = [
         <meta name="generator" content={Astro.generator} />
         <title>{pageTitle}</title>
 
-        <!-- Canonical: the site is served from samf.sh, sam.onl, and
+        <!-- Canonical: the site is served from sam-ranjith-paul.vercel.app, sam-ranjith-paul.vercel.app, and
              per-commit *.sam-onl.pages.dev; point every page at its
-             canonical samf.sh URL so crawlers don't split-index it. -->
+             canonical sam-ranjith-paul.vercel.app URL so crawlers don't split-index it. -->
         <link rel="canonical" href={pageUrl} />
 
         <!-- RSS autodiscovery -->
         <link
             rel="alternate"
             type="application/rss+xml"
-            title="Sam Foreman"
+            title="Sam Ranjith Paul"
             href="/rss.xml"
         />
 
         <!-- Icon(s) -->
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-        <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
-        <link rel="shortcut icon" href="/favicon.ico" />
-        <link rel="apple-touch-icon" href="/logo@512.png" />
+        <link rel="icon" type="image/svg+xml" sizes="64x64" href="/favicon.svg" />
+        <link rel="shortcut icon" href="/favicon.svg" />
+        <link rel="apple-touch-icon" href="/favicon.svg" />
 
         <!-- OpenGraph / X Title -->
         <meta property="og:title" content={pageTitle} />
@@ -337,16 +276,16 @@ const fontFaceCss = [
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:image" content={ogImage} />
         <meta property="og:image" content={ogImage} />
-        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:type" content="image/svg+xml" />
         <meta property="og:image:width" content={ogSlug ? '1200' : '2400'} />
         <meta property="og:image:height" content={ogSlug ? '630' : '1260'} />
         <meta
             property="og:image:alt"
-            content="Sam Foreman social card with terminal-style branding and AI/HPC focus"
+            content="Sam Ranjith Paul social card with terminal-style branding and web development focus"
         />
         <meta
             name="twitter:image:alt"
-            content="Sam Foreman social card with terminal-style branding and AI/HPC focus"
+            content="Sam Ranjith Paul social card with terminal-style branding and web development focus"
         />
 
         <!-- Misc Metadata -->
@@ -360,14 +299,14 @@ const fontFaceCss = [
             )
         }
         <meta property="og:url" content={pageUrl} />
-        <meta name="twitter:site" content="@saforem2" />
-        <meta name="twitter:creator" content="@saforem2" />
+
+
         <meta name="twitter:url" content={pageUrl} />
         <meta
             name="keywords"
-            content="blog,machine learning,deep learning,artificial intelligence,supercomputing,programming,technology,sam foreman"
+            content="blog,machine learning,deep learning,artificial intelligence,supercomputing,programming,technology,sam ranjith paul"
         />
-        <meta name="theme-color" content="#1c1c1c" />
+        <meta name="theme-color" content="#ffffff" />
 
         <!-- Default font: mIosevka-QP (body prose) + mIosevka-Term
              (code blocks, via the [data-mono-font='miosevka-qp']
@@ -590,17 +529,17 @@ const fontFaceCss = [
             set:html={JSON.stringify({
                 '@context': 'https://schema.org',
                 '@type': 'WebSite',
-                name: 'Sam Foreman',
-                url: 'https://samf.sh',
+                name: 'Sam Ranjith Paul',
+                url: 'https://sam-ranjith-paul.vercel.app',
                 author: {
                     '@type': 'Person',
-                    name: 'Sam Foreman',
-                    jobTitle: 'Computational Scientist',
+                    name: 'Sam Ranjith Paul',
+                    jobTitle: 'Developer',
                     affiliation: {
                         '@type': 'Organization',
-                        name: 'Argonne National Laboratory',
+                        name: 'Independent projects',
                     },
-                    url: 'https://samf.sh',
+                    url: 'https://sam-ranjith-paul.vercel.app',
                 },
             })}
         />

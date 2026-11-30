@@ -19,7 +19,7 @@ const pytorch = deckTheme === 'pytorch'
 // had no ALCF footer once the theme was picked: CSS hides the corner logo
 // for alcf/doe, but the footer was never emitted for a non-branded pin.
 const url = Astro.url.pathname
-const canonical = `samf.sh${url}`
+const canonical = `sam-ranjith-paul.vercel.app${url}`
 ---
 
 <main is-="presentation" data-mode="deck" data-deck-theme={deckTheme}>
@@ -191,8 +191,8 @@ const canonical = `samf.sh${url}`
             if (slide.id === 'title-slide' || slide.id === 'cover') return
             const link = document.createElement('a')
             link.className = 'slide-web-link'
-            link.href = `https://samf.sh${webPath}/#${i + 1}`
-            link.textContent = `Web version ↗ samf.sh${webPath}#${i + 1}`
+            link.href = `https://sam-ranjith-paul.vercel.app${webPath}/#${i + 1}`
+            link.textContent = `Web version ↗ sam-ranjith-paul.vercel.app${webPath}#${i + 1}`
             slide.append(link)
         })
 

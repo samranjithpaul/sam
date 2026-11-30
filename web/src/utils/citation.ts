@@ -51,8 +51,8 @@ export function citationDateParts(date: Date): {
     }
 }
 
-const SITE = 'https://samf.sh'
-const AUTHOR = 'Sam Foreman'
+const SITE = 'https://sam-ranjith-paul.vercel.app'
+const AUTHOR = 'Sam Ranjith Paul'
 
 /** BibTeX's built-in month macros, emitted unbraced so styles can format them. */
 const MONTH_MACROS = [
@@ -163,7 +163,7 @@ export function citationKeyBase(input: CitationInput): string {
         ? stemParts.join('-').toLowerCase()
         : titleWords(input.title, 3)
     const { year } = citationDateParts(input.date)
-    return `foreman${year}-${stem}`.replace(/[^a-z0-9-]/g, '')
+    return `paul${year}-${stem}`.replace(/[^a-z0-9-]/g, '')
 }
 
 /**

@@ -26,9 +26,9 @@ export async function GET(context: APIContext) {
         })
 
     return rss({
-        title: 'Sam Foreman — Posts',
+        title: 'Sam Ranjith Paul — Posts',
         stylesheet: '/rss/styles.xsl',
-        description: 'Blog posts by Sam Foreman',
+        description: 'Blog posts by Sam Ranjith Paul',
         site: context.site!.toString(),
         items: posts.map((post) => {
             const slug = post.id

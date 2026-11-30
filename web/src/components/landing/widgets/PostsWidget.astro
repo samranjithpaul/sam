@@ -5,7 +5,7 @@ const docs = await getCollection('docs')
 const posts = docs
     .filter((doc) => doc.id.startsWith('posts/'))
     .filter((doc) => !doc.data.draft)
-    .filter((doc) => doc.data.date)
+
     .sort((a, b) => {
         const da = a.data.date ? new Date(a.data.date).getTime() : 0
         const db = b.data.date ? new Date(b.data.date).getTime() : 0
@@ -35,7 +35,7 @@ function stripEmoji(text: string): string {
     tabindex="-1"
     data-widget-card>
     <span is-="badge" variant-="blue" class="pw-title"
-        >&#xf02d; <a href="/posts" class="widget-link"><u>p</u>osts</a></span
+        >&#xf02d; <a href="/posts" class="widget-link"><u>p</u>rojects</a></span
     >
     <column gap-="0" class="pw-list">
         {

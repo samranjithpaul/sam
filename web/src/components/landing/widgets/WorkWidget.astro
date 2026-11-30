@@ -4,127 +4,7 @@ interface Props {
     randomAccent?: boolean
 }
 const { accentPool, randomAccent = true } = Astro.props as Props
-const works = [
-    {
-        year: '2026',
-        title: 'Pre-Training AuroraGPT on Intel XPUs',
-        href: 'https://www.computer.org/csdl/proceedings-article/sc-w/2026/122100a636/2lkuEi9dZFS',
-        badge: "TPC Workshop at SC '26",
-    },
-    {
-        year: '2026',
-        title: 'GLANCED-IO: I/O Optimization for Deep Learning',
-        href: 'https://doi.org/10.1145/3806645.3807588',
-    },
-    {
-        year: '2026',
-        title: 'Extending µP: Spectral Conditions for Optimizers',
-        href: 'https://arxiv.org/abs/2602.20937',
-    },
-    {
-        year: '2026',
-        title: 'AI-native Research Ecosystem for Particle Physics',
-        href: 'https://arxiv.org/abs/2602.17582',
-    },
-    {
-        year: '2025',
-        title: 'AERIS: Argonne Earth Systems Model',
-        href: 'https://arxiv.org/abs/2509.13523',
-        badge: '✨ Gordon Bell Finalist',
-    },
-    {
-        year: '2025',
-        title: 'Aurora: Argonne\u2019s First Exascale Supercomputer',
-        href: 'https://arxiv.org/abs/2509.08207',
-    },
-    {
-        year: '2025',
-        title: 'HiPerRAG: High-Performance RAG for Scientific Insights',
-        href: 'https://arxiv.org/abs/2505.04846',
-    },
-    {
-        year: '2025',
-        title: 'Automated Tuning for HMC Mass Ratios',
-        href: 'https://www.osti.gov/biblio/2551828',
-    },
-    {
-        year: '2025',
-        title: 'MOFA: Materials for Carbon Capture with GenAI',
-        href: 'https://arxiv.org/abs/2501.10651',
-    },
-    {
-        year: '2024',
-        title: 'MProt-DPO: Multimodal Protein Design',
-        href: 'https://doi.org/10.1109/SC41406.2024.00013',
-        badge: '🌟 Gordon Bell Finalist',
-    },
-    {
-        year: '2024',
-        title: 'Intro to HPC Bootcamp: Energy Justice Projects',
-        href: 'https://jocse.org/downloads/jocse-15-1-10.pdf',
-    },
-    {
-        year: '2024',
-        title: 'Large Transformer Model Training At-Scale',
-        href: 'https://doi.org/10.1145/3639034',
-    },
-    {
-        year: '2023',
-        title: 'MLMC: Machine Learning Monte Carlo',
-        href: 'https://arxiv.org/abs/2312.08936',
-    },
-    {
-        year: '2023',
-        title: 'Protein Generation via Genome-scale Language Models',
-        href: 'https://dl.acm.org/doi/abs/10.1145/3624062.3626087',
-    },
-    {
-        year: '2023',
-        title: 'DeepSpeed4Science Initiative',
-        href: 'https://arxiv.org/abs/2310.04610',
-    },
-    {
-        year: '2023',
-        title: 'LLMs on Novel AI Accelerators',
-        href: 'https://arxiv.org/abs/2310.04607',
-    },
-    {
-        year: '2023',
-        title: 'GenSLMs: Genome-scale Language Models',
-        href: 'https://www.biorxiv.org/content/10.1101/2022.10.10.511571v1.abstract',
-        badge: '🏆 Gordon Bell Special Prize',
-    },
-    {
-        year: '2022',
-        title: 'Lattice QCD and Particle Physics',
-        href: 'https://arxiv.org/abs/2207.07641',
-    },
-    {
-        year: '2022',
-        title: 'Applications of ML to Lattice QFT',
-        href: 'https://arxiv.org/abs/2202.05838',
-    },
-    {
-        year: '2021',
-        title: 'LeapFrogLayers: Trainable Framework for Sampling',
-        href: 'https://arxiv.org/abs/2112.01582',
-    },
-    {
-        year: '2021',
-        title: 'HMC with Normalizing Flows',
-        href: 'https://arxiv.org/abs/2112.01586',
-    },
-    {
-        year: '2021',
-        title: 'Deep Learning Hamiltonian Monte Carlo',
-        href: 'https://arxiv.org/abs/2105.03418',
-    },
-    {
-        year: '2020',
-        title: 'ML and Neural Networks for Field Theory',
-        href: 'https://bit.ly/snowmass_ml2020',
-    },
-]
+const works = [{"year": "Build", "title": "AI Time Capsule", "href": "/posts/ai-time-capsule", "badge": "Next.js · TypeScript · PostgreSQL"}, {"year": "Build", "title": "EphemeralTalk", "href": "/posts/ephemeraltalk", "badge": "React · Express · Socket.IO · Redis"}, {"year": "Build", "title": "NeuroHire", "href": "/posts/neurohire", "badge": "Python · Flask · Ollama"}, {"year": "Build", "title": "Student Data Hub", "href": "/posts/student-data-hub", "badge": "MongoDB · Express · React · Node.js"}, {"year": "Build", "title": "Payment Fraud Detection", "href": "/posts/fraud-detection", "badge": "Python · scikit-learn · Pandas"}, {"year": "Build", "title": "Terminal Portfolio", "href": "/posts/terminal-portfolio", "badge": "Next.js · TypeScript"}]
 ---
 
 <column
@@ -138,7 +18,7 @@ const works = [
     data-accent-pool={accentPool?.join(',') ?? undefined}>
     <span is-="badge" variant-="green" class="ww-title"
         >&#xf0b1; <a
-            href="https://scholar.google.com/citations?user=vV_1zDwAAAAJ"
+            href="https://github.com/samranjithpaul"
             target="_blank"
             class="widget-link"><u>w</u>ork</a
         ></span

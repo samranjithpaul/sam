@@ -12,25 +12,24 @@ const activeSection = pathname.startsWith('/posts')
 
 <footer pad-="1">
     <column gap-="1">
-        <a id="logo" href="/">&lt;/<span>#&gt;</span><span>WebTUI</span></a>
+        <a id="logo" href="/">&lt;/<span>#&gt;</span><span>Sam Ranjith Paul</span></a>
         <p>
-            Modular CSS Library that brings the beauty of Terminal UIs to the
-            browser
+            Developer, creative coder and MCA student from Tirunelveli.
         </p>
         <row id="links">
             <a href="/posts" data-active={activeSection === 'posts'}>
                 [<span>&#xf02d</span>
-                <span>Posts</span>]
+                <span>Projects</span>]
             </a>
             <a href="/talks" data-active={activeSection === 'talks'}>
                 [<span>&#xf1e0</span>
-                <span>Talks</span>]
+                <span>Training</span>]
             </a>
             <a href="/projects" data-active={activeSection === 'projects'}>
                 [<span>&#xf1c0</span>
                 <span>Projects</span>]
             </a>
-            <a href="https://github.com/saforem2/samf.sh" target="_blank">
+            <a href="https://github.com/samranjithpaul/sam" target="_blank">
                 [<span>&#xe709</span>
                 <span>Github</span>]
             </a>
@@ -47,15 +46,15 @@ const activeSection = pathname.startsWith('/posts')
         <!--     <a href="/">Home</a> -->
         <!--     <a href="/start/intro">Documentation</a> -->
         <!--     <a href="/showcase">Showcase</a> -->
-        <!--     <a href="https://github.com/saforem2/samf.sh" target="_blank" -->
+        <!--     <a href="https://github.com/samranjithpaul/sam" target="_blank" -->
         <!--         >Github &#xf08e;</a -->
         <!--     > -->
         <!-- </row> -->
         <div is-="separator" style="--separator-color: var(--background2)">
         </div>
         <span
-            >&copy; <a href="https://samf.sh" target="_blank"
-                >Sam Foreman &#xf08e;</a
+            >&copy; <a href="https://sam-ranjith-paul.vercel.app" target="_blank"
+                >Sam Ranjith Paul &#xf08e;</a
             > 2025{isPast2025 ? `-${new Date().getFullYear()}` : ''}</span
         >
     </column>

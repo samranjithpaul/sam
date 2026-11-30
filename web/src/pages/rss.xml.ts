@@ -39,10 +39,10 @@ export async function GET(context: APIContext) {
         })
 
     return rss({
-        title: 'Sam Foreman',
+        title: 'Sam Ranjith Paul',
         stylesheet: '/rss/styles.xsl',
         description:
-            'Personal site and blog of Sam Foreman -- computational scientist at Argonne National Laboratory.',
+            'Personal site and blog of Sam Ranjith Paul -- developer and MCA student from Tirunelveli.',
         site: context.site!.toString(),
         items: entries.map((entry) => {
             // Convert collection id (e.g. "posts/2025/09/17/index.mdx") to a URL path

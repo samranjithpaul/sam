@@ -5,7 +5,7 @@ const docs = await getCollection('docs')
 const talks = docs
     .filter((doc) => doc.id.startsWith('talks/'))
     .filter((doc) => !doc.id.endsWith('talks'))
-    .filter((doc) => doc.data.date)
+
     .sort((a, b) => {
         const da = a.data.date ? new Date(a.data.date).getTime() : 0
         const db = b.data.date ? new Date(b.data.date).getTime() : 0
@@ -28,7 +28,7 @@ function formatDate(date: Date): string {
     tabindex="-1"
     data-widget-card>
     <span is-="badge" variant-="orange" class="tw-title"
-        >&#xf19d; <a href="/talks" class="widget-link"><u>t</u>alks</a></span
+        >&#xf19d; <a href="/talks" class="widget-link"><u>t</u>raining</a></span
     >
     <column gap-="0" class="tw-list">
         {

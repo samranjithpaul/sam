@@ -19,9 +19,9 @@ export async function GET(context: APIContext) {
         })
 
     return rss({
-        title: 'Sam Foreman — Talks',
+        title: 'Sam Ranjith Paul — Talks',
         stylesheet: '/rss/styles.xsl',
-        description: 'Talks and presentations by Sam Foreman',
+        description: 'Talks and presentations by Sam Ranjith Paul',
         site: context.site!.toString(),
         items: talks.map((talk) => {
             const slug = talk.id
