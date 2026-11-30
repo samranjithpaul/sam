@@ -1,0 +1,306 @@
+[
+  {
+    "repo": "AI-Time-Capsule",
+    "title": "AI Time Capsule",
+    "description": "Seal a message for your future self, then unlock it on a chosen date. Scheduled email and Telegram delivery turn a personal note into a time-bound experience.",
+    "category": "AI \u00b7 Next.js",
+    "live": "https://ai-time-capsule-wine.vercel.app",
+    "private": true
+  },
+  {
+    "repo": "ephemeral-chat",
+    "title": "EphemeralTalk",
+    "description": "Temporary conversations without permanent chat history: username-based rooms, random matching and real-time messages backed by Socket.IO and Redis.",
+    "category": "Realtime \u00b7 React",
+    "live": "https://ephemeral-chat-website.vercel.app",
+    "private": false
+  },
+  {
+    "repo": "SB",
+    "title": "FLAMES Notebook",
+    "description": "A playful digital notebook that writes two names, crosses out matching letters and reveals a FLAMES result. Butterfly motion and looping music make a childhood game feel like a handmade gift.",
+    "category": "Creative \u00b7 Game",
+    "live": "https://sb-five-tau.vercel.app",
+    "private": false
+  },
+  {
+    "repo": "tap-the-tree",
+    "title": "ASCII Playground",
+    "description": "An interactive character-art playground with a festive tree, a monarch butterfly and portrait mode. Motion, color and cursor interaction turn plain text into living visual experiments.",
+    "category": "Creative \u00b7 ASCII",
+    "live": "https://tap-the-tree.vercel.app",
+    "private": true
+  },
+  {
+    "repo": "sam-studio",
+    "title": "Ketti Melam Artz",
+    "description": "Turn photos into numbered diamond-painting patterns and print-ready sheets. Browser-based exports and a four-photo collage help bridge digital design and physical craft.",
+    "category": "Art \u00b7 Tools",
+    "live": "https://tessera-studio-mu.vercel.app",
+    "private": true
+  },
+  {
+    "repo": "gameverse-playhub",
+    "title": "GameVerse",
+    "description": "A browser arcade bringing together Memory Match, Tic-Tac-Toe and Reaction Test, with profile and leaderboard routes. A collection of quick games built around playful interaction.",
+    "category": "Games \u00b7 React",
+    "live": "",
+    "private": true
+  },
+  {
+    "repo": "Cosmic-Particles-Renderer",
+    "title": "Cosmic Particles Renderer",
+    "description": "Explore a starfield through a Three.js particle renderer. Camera movement and star data turn a collection of points into an interactive space scene.",
+    "category": "Creative \u00b7 3D",
+    "live": "https://cosmic-particles-renderer.vercel.app",
+    "private": false
+  },
+  {
+    "repo": "stellar-love",
+    "title": "Stellar Love",
+    "description": "A cinematic constellation of memories: interactive stars, music and hidden sequences make personal storytelling feel like exploring a night sky.",
+    "category": "Creative \u00b7 Three.js",
+    "live": "https://mikeyverse.vercel.app",
+    "private": false
+  },
+  {
+    "repo": "NeuroHire",
+    "title": "NeuroHire",
+    "description": "Screen resumes with a locally running Ollama model and a Flask interface. CSV export helps compare results without depending on a paid AI API.",
+    "category": "AI \u00b7 Python",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "AI_Story_Image_Generator",
+    "title": "Kahani AI",
+    "description": "Generate a story and a companion illustration with Gemini and Stable Diffusion. The experiment connects written imagination with visual storytelling.",
+    "category": "AI \u00b7 Stories",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "pacman_java",
+    "title": "Pac-Man in Java",
+    "description": "A Java Swing arcade game exploring grid movement, collision handling and familiar maze-chasing mechanics.",
+    "category": "Game \u00b7 Java",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "valentinegift_2026",
+    "title": "Belated Valentine",
+    "description": "An interactive digital scrapbook with photos, music and animated steps. Built as a personal gift rather than a conventional landing page.",
+    "category": "Creative \u00b7 React",
+    "live": "https://valentinegift-2026.vercel.app",
+    "private": false
+  },
+  {
+    "repo": "Nirzah",
+    "title": "FLAMES \u2014 Gift Edition",
+    "description": "A personalized edition of the FLAMES notebook, retaining the handwritten interaction, butterfly animation and soundtrack.",
+    "category": "Creative \u00b7 Game",
+    "live": "https://nirzah.vercel.app",
+    "private": false
+  },
+  {
+    "repo": "student-management-system-MERN",
+    "title": "Student Data Hub",
+    "description": "Manage student records through a React interface and Express API, with MongoDB storage. Docker and Jenkins extend the project into deployment practice.",
+    "category": "Full stack \u00b7 MERN",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "employee-management-system",
+    "title": "Employee Management System",
+    "description": "A role-based employee workspace covering attendance, payroll and record exports. A Streamlit interface connects to a Rust API and MySQL storage.",
+    "category": "Tools \u00b7 Streamlit",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "Student_Records_Manager",
+    "title": "Student Records Manager",
+    "description": "A Java Swing desktop interface for adding, searching, editing and sorting student records stored in MySQL through JDBC.",
+    "category": "Desktop \u00b7 Java",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "Online_payment_fraud_detection",
+    "title": "Payment Fraud Detection",
+    "description": "Explore transaction data and compare classification models for suspicious payments. This notebook focuses on preprocessing, model evaluation and class imbalance.",
+    "category": "ML \u00b7 Python",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "Online_payment_fraud_detection_website",
+    "title": "Fraud Detection Web App",
+    "description": "Bring a trained payment-classification model into a Flask web interface so a transaction can be submitted and its prediction inspected.",
+    "category": "ML \u00b7 Flask",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "Water_quality_prediction",
+    "title": "Water Quality Prediction",
+    "description": "Compare machine-learning models on water-quality measurements to predict a dataset\u2019s potability label. An educational classification experiment.",
+    "category": "ML \u00b7 Python",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "weather_dashboard",
+    "title": "Weather Map Dashboard",
+    "description": "Search for a city and view its weather alongside a Leaflet map. Uses OpenWeatherMap to connect location search with current conditions.",
+    "category": "Web \u00b7 JavaScript",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "weather_dashboard_usingpython",
+    "title": "Python Weather Dashboard",
+    "description": "A Django weather interface exploring API-backed city searches and a Python web workflow, with Jenkins configuration for delivery practice.",
+    "category": "Web \u00b7 Django",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "PYTHON_miniprojects",
+    "title": "Python Mini Games",
+    "description": "Small, focused experiments including Hangman, Tic-Tac-Toe, number guessing and Rock Paper Scissors, alongside utilities such as a password generator.",
+    "category": "Games \u00b7 Python",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "sam-terminal-portfolio",
+    "title": "Terminal Portfolio",
+    "description": "A keyboard-driven portfolio adapted from m4tt72\u2019s terminal project. Commands reveal projects and profile information through a familiar shell-like interface.",
+    "category": "Portfolio \u00b7 Terminal",
+    "live": "https://sam-terminal-portfolio.vercel.app",
+    "private": false
+  },
+  {
+    "repo": "Sam-Devfolio",
+    "title": "Sam Devfolio",
+    "description": "A Next.js portfolio combining animated presentation, GitHub project discovery and an EmailJS contact flow.",
+    "category": "Portfolio \u00b7 Next.js",
+    "live": "https://sam-devfolio.vercel.app",
+    "private": false
+  },
+  {
+    "repo": "sam",
+    "title": "This Portfolio",
+    "description": "A personalized Astro and WebTUI portfolio with animated panels, light and dark themes, live GitHub discovery and a Spotify listening panel.",
+    "category": "Portfolio \u00b7 Astro",
+    "live": "https://sam-ranjith-paul.vercel.app",
+    "private": false
+  },
+  {
+    "repo": "portrait-ascii",
+    "title": "Living ASCII Portrait",
+    "description": "An animated portrait made from text characters, with reveal, zoom and cursor-driven effects. Explores how a still image can become interactive digital art.",
+    "category": "Creative \u00b7 ASCII",
+    "live": "",
+    "private": true
+  },
+  {
+    "repo": "lovemind-journey",
+    "title": "LoveMind Journey",
+    "description": "A relationship-themed web experiment combining quizzes, an attachment-style quiz and reflection tools. Designed as an interactive exploration, not a clinical assessment.",
+    "category": "Interactive \u00b7 React",
+    "live": "",
+    "private": true
+  },
+  {
+    "repo": "mikeyverse",
+    "title": "Mikeyverse",
+    "description": "A private edition of the Stellar Love experience: a Three.js galaxy of memories with interactive stars, audio and cinematic movement.",
+    "category": "Creative \u00b7 3D",
+    "live": "https://mikeyverse.vercel.app",
+    "private": true
+  },
+  {
+    "repo": "stellar-love-",
+    "title": "Stellar Love \u2014 Private Edition",
+    "description": "A private branch of the constellation storytelling project, combining star interactions, music and a cinematic React Three Fiber scene.",
+    "category": "Creative \u00b7 3D",
+    "live": "",
+    "private": true
+  },
+  {
+    "repo": "belated-heart-chronicles",
+    "title": "Belated Heart Chronicles",
+    "description": "A multi-step gift experience with an opening, memory pages, promises and personalization. Uses a guided React flow to present a story rather than a single greeting.",
+    "category": "Creative \u00b7 React",
+    "live": "",
+    "private": true
+  },
+  {
+    "repo": "indie-heartfelt-gift",
+    "title": "Heartfelt Gift",
+    "description": "A personal gift site with open-when sections, a timeline, playful awards and music. A start-and-replay flow makes the page feel like a small interactive story.",
+    "category": "Creative \u00b7 React",
+    "live": "",
+    "private": true
+  },
+  {
+    "repo": "bday-sis-present",
+    "title": "Birthday Gift Experience",
+    "description": "A birthday edition of the heartfelt gift experience, combining a memory timeline, open-when messages, floating hearts and user-initiated music.",
+    "category": "Creative \u00b7 React",
+    "live": "",
+    "private": true
+  },
+  {
+    "repo": "iterm-folio",
+    "title": "iTerm Folio",
+    "description": "A portfolio experiment arranged around a hero, about, skills, projects and contact sections. Explores presenting a personal profile through a component-based React site.",
+    "category": "Portfolio \u00b7 React",
+    "live": "",
+    "private": true
+  },
+  {
+    "repo": "cyber-canvas",
+    "title": "Cyber Canvas",
+    "description": "A terminal-themed portfolio experiment combining a terminal hero with a terminal content section. An exploration of command-line-inspired presentation on the web.",
+    "category": "Portfolio \u00b7 React",
+    "live": "",
+    "private": true
+  },
+  {
+    "repo": "MarketDesk-FX",
+    "title": "MarketDesk FX Research",
+    "description": "An experimental gold-market research and backtesting workspace. Evaluation did not establish profitability, so this is presented as a learning project, not a trading product.",
+    "category": "Research \u00b7 Python",
+    "live": "",
+    "private": true
+  },
+  {
+    "repo": "3D-Portfolio-Website",
+    "title": "3D Portfolio Experiment",
+    "description": "A React portfolio experiment with a dedicated hero and animated visual presentation. Explores a more spatial approach to introducing projects and personal work.",
+    "category": "Portfolio \u00b7 React",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "terminal-smith-sam",
+    "title": "Terminal Smith",
+    "description": "A React portfolio with routes for home, about, skills, projects and contact. An earlier exploration of terminal-inspired personal presentation.",
+    "category": "Portfolio \u00b7 React",
+    "live": "",
+    "private": false
+  },
+  {
+    "repo": "DevOps_intern",
+    "title": "DevOps Practice",
+    "description": "Repository for DevOps internship practice and configuration exercises. Kept as learning work rather than presented as a deployed application.",
+    "category": "Learning \u00b7 DevOps",
+    "live": "",
+    "private": false
+  }
+]

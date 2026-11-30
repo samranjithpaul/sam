@@ -1,0 +1,49 @@
+---
+import projects from '../data/projects.json'
+---
+
+<p data-sync-status aria-live="polite">Curated projects · checking GitHub</p>
+<p
+    >I shape these projects through prompts, iteration and testing with ChatGPT,
+    Claude, Codex and Cursor. Private labels refer to source visibility;
+    available live demos remain linked.</p
+>
+<div data-project-catalog>
+    {
+        projects.map((p) => (
+            <section id={p.repo}>
+                <h2>{p.title}</h2>
+                <p>
+                    {p.category} ·{' '}
+                    {p.private ? 'Private source' : 'Public source'}
+                </p>
+                <p>{p.description}</p>
+                <p>
+                    {!p.private && (
+                        <a
+                            href={`https://github.com/samranjithpaul/${p.repo}`}
+                            target="_blank"
+                            rel="noopener noreferrer">
+                            Source on GitHub
+                        </a>
+                    )}
+                    {p.live && (
+                        <>
+                            {' '}
+                            ·{' '}
+                            <a
+                                href={p.live}
+                                target="_blank"
+                                rel="noopener noreferrer">
+                                Live website ↗
+                            </a>
+                        </>
+                    )}
+                </p>
+            </section>
+        ))
+    }
+</div>
+<script>
+    import '../scripts/project-sync'
+</script>

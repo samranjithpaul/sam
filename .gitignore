@@ -100,3 +100,6 @@ test-results
 
 # Agent scratch: per-run todo checklists and lessons notes, not site content.
 tasks/
+
+# Local Spotify connection credentials
+.env.spotify.local

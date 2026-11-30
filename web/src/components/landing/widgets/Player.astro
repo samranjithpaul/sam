@@ -8,10 +8,10 @@
     data-widget-card>
     <span is-="badge" class="ip-title"
         >&#xf202; [ <a
-            href="https://github.com/samranjithpaul"
+            href="https://open.spotify.com/user/31rlhrybfigiuukotkzfrnb4o2wq"
             target="_blank">
-            l</a
-        >]earning lab
+            s</a
+        >]potify
     </span>
     <column box-="round" pad-="1" id="playing">
         <row class="np-row" style="align-items: center;">
@@ -36,9 +36,9 @@
     <column pad-="1 0" self-="grow" class="history-section">
         <row class="history-head" aria-hidden="true"
             ><span class="song-icon"></span><span class="col-track"
-                ><span>&#xf001;</span> project</span
-            ><span class="col-artist"><span>&#xf007;</span> tools</span><span
-                class="col-album"><span>&#xf001;</span> type</span
+                ><span>&#xf001;</span> track</span
+            ><span class="col-artist"><span>&#xf007;</span> artist</span><span
+                class="col-album"><span>&#xf001;</span> album / playlist</span
             ></row
         >
         <column id="up-next"></column>
@@ -46,215 +46,54 @@
 </column>
 
 <script type="module">
-
-
-    // Showcase renders two Player instances (Current + Proposed) with duplicate
-    // ids. Scope lookups to the first #stats-widget so only one instance claims
-    // the ids — the other is rewired by the showcase fixup below. Without this,
-    // getElementById returns the first DOM match and the duplicate stays on
-    // "Loading…".
-    const statsRoot = document.getElementById('stats-widget')
-    const getInStats = (id) =>
-        statsRoot?.querySelector(`#${id}`) ?? document.getElementById(id)
-    const trackTitle = getInStats('track-title')
-    const trackAlbum = getInStats('track-album')
-    const trackArtist = getInStats('track-artist')
-    const trackDuration = getInStats('track-duration')
-    const upNext = getInStats('up-next')
-    const playingEl = getInStats('playing')
-    const progressEl = getInStats('progress')
-
-    const clearUpNext = () => {
-        if (!upNext) return
-        while (upNext.firstChild) {
-            upNext.removeChild(upNext.firstChild)
-        }
+    const root = document.getElementById('stats-widget')
+    const get = id => root?.querySelector(`#${id}`)
+    const profile = 'https://open.spotify.com/user/31rlhrybfigiuukotkzfrnb4o2wq'
+    let current = null, position = 0, fetchedAt = 0, live = false, busy = false
+    const fmt = ms => { const s=Math.floor(Math.max(0,ms)/1000);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}` }
+    function safeSpotify(url) { try { const u=new URL(url); return u.protocol==='https:' && u.hostname==='open.spotify.com' ? u.href : profile } catch { return profile } }
+    function row(name, artist, album, url) {
+        const a=document.createElement('a');a.className='song';a.href=safeSpotify(url);a.target='_blank';a.rel='noopener noreferrer'
+        for (const [cls,text] of [['song-icon','♫'],['title',name],['author',artist],['album',album]]) {const s=document.createElement('span');s.className=cls;s.textContent=text || '';a.append(s)}
+        return a
     }
-
-    const makeRow = ({ name, album, artist, url }) => {
-        const link = url || null
-        const row = link
-            ? document.createElement('a')
-            : document.createElement('div')
-        row.className = 'song'
-        if (link) {
-            row.href = link
-            row.target = '_blank'
-            row.rel = 'noopener noreferrer'
-        }
-
-        const icon = document.createElement('span')
-        icon.className = 'song-icon'
-        icon.innerHTML = '&#xf1bc;'
-        row.appendChild(icon)
-
-        const title = document.createElement('strong')
-        title.className = 'title'
-        title.textContent = name ?? 'Unknown'
-        row.appendChild(title)
-
-        const artistEl = document.createElement('span')
-        artistEl.className = 'author'
-        artistEl.textContent = artist ?? 'Unknown'
-        row.appendChild(artistEl)
-
-        const albumEl = document.createElement('span')
-        albumEl.className = 'album'
-        albumEl.textContent = album ?? 'Unknown'
-        row.appendChild(albumEl)
-
-        return row
+    function progress() {
+        const ms=current ? Math.min(current.duration,position+(live?Date.now()-fetchedAt:0)):0
+        const width=current?.duration ? ms/current.duration*15:0
+        get('progress').style.width=`${width}ch`
+        get('playing').style.setProperty('--progress-head',`${width}ch`)
+        get('track-duration').textContent=current ? `${fmt(ms)} / ${fmt(current.duration)}`:''
+        if (current && ms >= current.duration) { live=false;get('playing').dataset.live='false' }
     }
-
-    let progressTimer = null
-    let startedAt = 0
-    let trackMs = 0
-
-    const fmt = (ms) => {
-        const s = Math.max(0, Math.floor(ms / 1000))
-        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-    }
-
-    const setProgress = (pct) => {
-        if (!progressEl) return
-        const w = Math.max(0, Math.min(100, pct))
-        // Keep a minimum visible slug when live so 0:01 isn't a single pixel
-        const isLiveNow = playingEl?.dataset.live === 'true'
-        const ch = (w / 100) * 15
-        const visible = isLiveNow && w > 0 && w < 8 ? Math.max(ch, 1.1) : ch
-        progressEl.style.width = `${visible}ch`
-    }
-
-    const startProgress = (durationMs) => {
-        stopProgress()
-        if (!durationMs || durationMs <= 0) return
-        trackMs = durationMs
-        startedAt = Date.now()
-        setProgress(0)
-        if (playingEl) {
-            playingEl.style.setProperty('--progress-head', '0ch')
-        }
-        progressTimer = setInterval(() => {
-            const elapsed = Date.now() - startedAt
-            const pct = (elapsed / trackMs) * 100
-            if (pct >= 100) {
-                setProgress(100)
-                if (playingEl)
-                    playingEl.style.setProperty('--progress-head', '15ch')
-                stopProgress()
-                return
-            }
-            setProgress(pct)
-            if (playingEl) {
-                playingEl.style.setProperty(
-                    '--progress-head',
-                    `${(pct / 100) * 15}ch`,
-                )
-            }
-            if (trackDuration) {
-                trackDuration.textContent = `${fmt(elapsed)} / ${fmt(trackMs)}`
-            }
-        }, 500)
-    }
-
-    const stopProgress = () => {
-        if (progressTimer) clearInterval(progressTimer)
-        progressTimer = null
-    }
-
-    const fetchDuration = async () => 30000
-
-    const setLive = (isLive) => {
-        if (!playingEl) return
-        playingEl.dataset.live = isLive ? 'true' : 'false'
-    }
-
-    const updateNowPlaying = async (track) => {
-        const isLive = Boolean(track?.['@attr']?.nowplaying === 'true')
-        const nowUrl = track?.url || null
-        if (trackTitle) {
-            if (nowUrl) {
-                trackTitle.innerHTML = `<a href="${nowUrl}" target="_blank" rel="noopener noreferrer" class="np-link">${track?.name ?? 'Silence!'}</a>`
-            } else {
-                trackTitle.textContent = track?.name ?? 'Silence!'
-            }
-        }
-        if (trackAlbum) {
-            const album = track?.album?.['#text'] || 'Unknown'
-            trackAlbum.textContent = album
-        }
-        if (trackArtist) {
-            const artist = track?.artist?.['#text'] || 'Sam Ranjith Paul'
-            trackArtist.textContent = artist
-        }
-        setLive(isLive)
-        if (isLive) {
-            const artist = track?.artist?.['#text'] || ''
-            const name = track?.name || ''
-            const d = await fetchDuration(artist, name)
-            if (d > 0) {
-                if (trackDuration) {
-                    trackDuration.textContent = `0:00 / ${fmt(d)}`
-                }
-                startProgress(d)
-            } else {
-                if (trackDuration) trackDuration.textContent = 'LIVE'
-                stopProgress()
-                setProgress(15)
-                if (playingEl)
-                    playingEl.style.setProperty('--progress-head', '15ch')
-            }
-        } else {
-            if (trackDuration) trackDuration.textContent = ''
-            stopProgress()
-            setProgress(0)
-            if (playingEl) playingEl.style.removeProperty('--progress-head')
-        }
-    }
-
-    const setLastFM = async () => {
+    async function update() {
+        if(busy || document.hidden) return
+        busy=true
         try {
-            const tracks = [{"name": "AI Time Capsule", "artist": {"#text": "Next.js"}, "album": {"#text": "Project"}, "url": "/posts/ai-time-capsule", "@attr": {"nowplaying": "true"}}, {"name": "EphemeralTalk", "artist": {"#text": "React"}, "album": {"#text": "Project"}, "url": "/posts/ephemeraltalk", "@attr": {"nowplaying": "true"}}, {"name": "NeuroHire", "artist": {"#text": "Python"}, "album": {"#text": "Project"}, "url": "/posts/neurohire", "@attr": {"nowplaying": "true"}}, {"name": "Student Data Hub", "artist": {"#text": "MongoDB"}, "album": {"#text": "Project"}, "url": "/posts/student-data-hub", "@attr": {"nowplaying": "true"}}, {"name": "Payment Fraud Detection", "artist": {"#text": "Python"}, "album": {"#text": "Project"}, "url": "/posts/fraud-detection", "@attr": {"nowplaying": "true"}}, {"name": "Terminal Portfolio", "artist": {"#text": "Next.js"}, "album": {"#text": "Project"}, "url": "/posts/terminal-portfolio", "@attr": {"nowplaying": "true"}}]
-            const [current, ...rest] = tracks
-
-            // Render history before awaiting now-playing (which may fetch track duration)
-            clearUpNext()
-            if (upNext && rest.length > 0) {
-                rest.forEach((track) => {
-                    upNext.appendChild(
-                        makeRow({
-                            name: track?.name,
-                            album: track?.album?.['#text'],
-                            artist: track?.artist?.['#text'],
-                            url: track?.url,
-                        }),
-                    )
-                })
-            }
-
-            await updateNowPlaying(current)
+            const response=await fetch('/api/spotify',{signal:AbortSignal.timeout(15000)})
+            if(!response.ok) throw new Error('Unavailable')
+            const data=await response.json()
+            current=data.current || null;position=data.progress || 0;fetchedAt=Date.now();live=Boolean(data.playing)
+            get('playing').dataset.live=String(live)
+            get('track-title').replaceChildren()
+            const a=document.createElement('a');a.className='np-link';a.href=safeSpotify(current?.url);a.target='_blank';a.rel='noopener noreferrer'
+            a.textContent=current?.name || (data.connected?'Not playing right now':data.unavailable?'Listening temporarily unavailable':'Spotify · connection pending')
+            get('track-title').append(a)
+            get('track-artist').textContent=current?.artist || 'Sam Ranjith Paul'
+            get('track-album').textContent=current?.album || 'Explore my music ↗'
+            const rows=(data.recent || []).map(t=>row(t.name,t.artist,t.album,t.url))
+            rows.push(...(data.playlists || []).map(p=>row(p.name,'Public playlist','Spotify',p.url)))
+            if(!rows.length) rows.push(row('My music & public playlists','Sam Ranjith Paul','Spotify',profile))
+            get('up-next').replaceChildren(...rows)
+            progress()
         } catch {
-            clearUpNext()
-            try {
-                await updateNowPlaying(null)
-            } catch {
-                /* ignore */
-            }
-        }
+            live=false;current=null;get('playing').dataset.live='false'
+            get('track-title').textContent='Listening temporarily unavailable';progress()
+        } finally {busy=false}
     }
-
-    const scheduleIdle = (fn) => {
-        if (window.requestIdleCallback) {
-            window.requestIdleCallback(fn, { timeout: 3000 })
-        } else {
-            window.setTimeout(fn, 1)
-        }
-    }
-    scheduleIdle(() => {
-        setLastFM()
-        setInterval(setLastFM, 10 * 5000)
-    })
+    update();setInterval(update,30000);setInterval(progress,1000)
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden) update()})
 </script>
+
 
 <style>
     #progress-bar {

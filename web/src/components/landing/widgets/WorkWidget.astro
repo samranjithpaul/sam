@@ -4,7 +4,7 @@ interface Props {
     randomAccent?: boolean
 }
 const { accentPool, randomAccent = true } = Astro.props as Props
-const works = [{"year": "Build", "title": "AI Time Capsule", "href": "/posts/ai-time-capsule", "badge": "Next.js · TypeScript · PostgreSQL"}, {"year": "Build", "title": "EphemeralTalk", "href": "/posts/ephemeraltalk", "badge": "React · Express · Socket.IO · Redis"}, {"year": "Build", "title": "NeuroHire", "href": "/posts/neurohire", "badge": "Python · Flask · Ollama"}, {"year": "Build", "title": "Student Data Hub", "href": "/posts/student-data-hub", "badge": "MongoDB · Express · React · Node.js"}, {"year": "Build", "title": "Payment Fraud Detection", "href": "/posts/fraud-detection", "badge": "Python · scikit-learn · Pandas"}, {"year": "Build", "title": "Terminal Portfolio", "href": "/posts/terminal-portfolio", "badge": "Next.js · TypeScript"}]
+const works = [{year: '★', title: 'Explore my starred repositories', href: 'https://github.com/samranjithpaul?tab=stars', badge: 'Inspiration from other creators'}]
 ---
 
 <column
@@ -18,12 +18,12 @@ const works = [{"year": "Build", "title": "AI Time Capsule", "href": "/posts/ai-
     data-accent-pool={accentPool?.join(',') ?? undefined}>
     <span is-="badge" variant-="green" class="ww-title"
         >&#xf0b1; <a
-            href="https://github.com/samranjithpaul"
+            href="https://github.com/samranjithpaul?tab=stars"
             target="_blank"
-            class="widget-link"><u>w</u>ork</a
+            class="widget-link">starred <u>w</u>ork</a
         ></span
     >
-    <column gap-="0" class="ww-list">
+    <column gap-="0" class="ww-list" data-star-widget>
         {
             works.map((w) => (
                 <a href={w.href} target="_blank" class="ww-item">
