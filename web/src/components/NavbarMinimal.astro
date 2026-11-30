@@ -1,0 +1,162 @@
+---
+import Filter from '@/components/Filter.astro'
+---
+
+<nav id="top-navbar">
+    <a href="/" id="home-link"></a>
+    <span id="nav-spacer"></span>
+    <span id="nav-right">
+        <a
+            id="github-button"
+            href="https://github.com/saforem2/samf.sh"
+            target="_blank"></a
+        >
+        <a id="rss-button" href="/rss.xml" target="_blank"></a>
+        <button id="search-button"></button>
+    </span>
+    <details id="nav-dropdown">
+        <summary></summary>
+        <div class="nav-dropdown-content">
+            <a href="/"> home</a>
+            <a href="/posts"> posts</a>
+            <a href="/talks">8 talks</a>
+            <a href="/landing"> more</a>
+            <a href="https://github.com/saforem2/samf.sh" target="_blank"
+                > github</a
+            >
+            <a href="/rss.xml" target="_blank"> rss</a>
+        </div>
+    </details>
+</nav>
+<Filter />
+
+<style>
+    /* Visible bar hidden — the home/github/rss/search chips were
+       merged into IntroWidget's .iw-social-links row. This file is
+       still mounted because <Filter /> + theme/search wiring lives in
+       its module script; only the nav element is suppressed. */
+    nav {
+        display: none;
+    }
+</style>
+
+<script>
+    import { isUserTyping } from '@/utils/vim'
+
+    const searchDialog = document.getElementById(
+        'search-dialog',
+    ) as HTMLDialogElement
+    const themeDialog = document.getElementById(
+        'theme-dialog',
+    ) as HTMLDialogElement
+
+    const root = document.documentElement
+    const themeStorageKey = 'webtui-theme'
+    const themeDropdowns = Array.from(
+        document.querySelectorAll('[data-theme-dropdown="true"]'),
+    ) as HTMLElement[]
+    const themeButtons = Array.from(
+        document.querySelectorAll('[data-theme-option]'),
+    ) as HTMLButtonElement[]
+    const colorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)')
+
+    const resolveTheme = (theme: string) =>
+        theme === 'auto'
+            ? colorSchemeQuery.matches
+                ? 'custom-dark'
+                : 'custom-light'
+            : theme
+
+    const setTheme = (theme: string) => {
+        // Apply the resolved theme to the DOM (so CSS selectors keep
+        // working) but remember the user's literal choice in storage —
+        // including 'auto' — so the picker can show the right active
+        // pill and live-follow OS preference flips.
+        const resolved = resolveTheme(theme)
+        if (root.getAttribute('data-webtui-theme') !== resolved) {
+            root.setAttribute('data-webtui-theme', resolved)
+        }
+
+        themeDropdowns.forEach((dropdown) => {
+            if (dropdown.getAttribute('data-value') !== theme) {
+                dropdown.setAttribute('data-value', theme)
+            }
+        })
+
+        themeButtons.forEach((button) => {
+            const value = button.getAttribute('data-theme-option')
+            const isActive = value === theme
+            button.setAttribute('aria-selected', String(isActive))
+            button.setAttribute('variant-', 'background1')
+            button.setAttribute('data-active', String(isActive))
+        })
+
+        localStorage.setItem(themeStorageKey, theme)
+    }
+
+    const storedTheme = localStorage.getItem(themeStorageKey)
+    if (storedTheme) {
+        setTheme(storedTheme)
+    } else {
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
+            .matches
+            ? 'custom-dark'
+            : 'custom-light'
+        setTheme(systemTheme)
+    }
+
+    // Live-follow OS preference flips when the user chose 'auto'.
+    colorSchemeQuery.addEventListener('change', () => {
+        if (localStorage.getItem(themeStorageKey) === 'auto') {
+            setTheme('auto')
+        }
+    })
+
+    themeDropdowns.forEach((dropdown) => {
+        new MutationObserver(() => {
+            const value = dropdown.getAttribute('data-value')
+            if (value && root.getAttribute('data-webtui-theme') !== value) {
+                setTheme(value)
+            }
+        }).observe(dropdown, {
+            attributes: true,
+            attributeFilter: ['data-value'],
+        })
+    })
+
+    themeButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            const value = button.getAttribute('data-theme-option')
+            if (!value) return
+            setTheme(value)
+            themeDialog.close()
+        })
+    })
+
+    document.getElementById('search-button')?.addEventListener('click', () => {
+        searchDialog.showModal()
+    })
+
+    const navShortcuts: Record<string, string> = {
+        p: '/posts',
+        t: '/talks',
+        m: '/more',
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (isUserTyping()) return
+
+        if (e.key === '/') {
+            e.preventDefault()
+            searchDialog.showModal()
+            return
+        }
+
+        if (e.defaultPrevented) return
+        const href = navShortcuts[e.key]
+        if (href) {
+            e.preventDefault()
+            window.location.href = href
+        }
+    })
+</script>

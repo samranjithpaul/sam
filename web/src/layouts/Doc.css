@@ -1,0 +1,1973 @@
+#mobile-nav {
+    display: none;
+    gap: 1ch;
+    position: fixed;
+    bottom: 0;
+    /* Symmetric 0.5ch gutter on both sides so the bar isn't flush to the
+       screen edges. left/right (not width) define the box, so it can't
+       overflow the way width:100vw + margin-inline would. */
+    left: 0.5ch;
+    right: 0.5ch;
+    z-index: 100;
+    padding: 0.5lh 1ch;
+    background-color: var(--background0, white);
+    border-top: 1px solid var(--foreground2, #ccc);
+
+    button {
+        /* Equal width regardless of content / variant- attribute. */
+        flex: 1 1 0;
+        min-width: 0;
+    }
+}
+
+#doc-article > header {
+    overflow-x: auto;
+}
+
+/* Page-title h1 sits inside an is-="badge" wrapper for the colored
+   background — but WebTUI's badge adds inline padding that shifted
+   the `#` prefix away from the page-edge alignment shared by every
+   ##/### heading below. Zero the badge's left padding so the h1
+   prefix lines up with the h2+ prefixes; keep the right padding
+   intact so the badge background still extends past the title text. */
+#doc-article > header [is-~='badge'] {
+    padding-inline-start: 0;
+}
+
+/* Keep WebTUI's `isolation: isolate` on #doc-article — the box
+   border's ::before draws at z-index: -1 and needs the article's
+   own stacking context to paint against. Without isolation, the
+   negative-z layer falls through to <html>, where html's opaque
+   background covers it and the article frame disappears.
+   The earlier "isolation: auto" hack (to free the footnote popover
+   from the article's stacking context) had to go. The popover
+   problem is solved instead by lifting the whole article above
+   the sidebar via a positive z-index. */
+#doc-article {
+    position: relative;
+    z-index: 1;
+}
+
+#doc-columns {
+    /* Breathing room around the whole sidebar + article layout so it isn't
+       flush against the viewport edges. */
+    margin-block: 0.5lh;
+    margin-inline: 2ch;
+}
+
+/* Two-pane look: drop the WebTUI box-="square" frames on the sidebar and
+   article (their border is drawn by the ::before/::after pseudo-elements;
+   suppress those, same mechanism the mobile rule uses). The single vertical
+   divider between the panes is drawn by the #sidebar-resizer itself (see
+   below) so the visible line IS the draggable handle — no separate border. */
+#sidebar::before,
+#sidebar::after,
+#doc-article::before,
+#doc-article::after {
+    display: none !important;
+}
+
+/* Mobile: turn off the desktop "internal scroll inside the article"
+   pattern. Without this, a flex-column #main-content with overflow:auto
+   constrains tall children (e.g. a 41-row posts table) into a tiny
+   scroll box. Use natural document flow + page scroll instead. */
+@media (max-width: 768px) {
+    #doc-article,
+    #main-content {
+        display: block !important;
+        height: auto !important;
+        max-height: none !important;
+        /* Vertical: visible so the page (not the article) scrolls.
+           Horizontal: clip — caps the article + main at viewport
+           width so an unbreakable child (long <pre> line with
+           white-space: pre, a chunky inline-code chip with no wrap
+           point) can't push the parent past viewport and clip every
+           paragraph's right edge. With max-width: 100vw + overflow-x:
+           clip, code-blocks resolve their `max-width: 100%` against
+           viewport and their own `overflow-x: auto` kicks in (scroll
+           inside the pre, not the page). */
+        overflow-y: visible !important;
+        overflow-x: clip !important;
+        /* CRITICAL: unset position on #main-content. On desktop it's
+           absolutely-positioned to fill the scroll-container. On mobile
+           an absolutely-positioned <main> is out of flow — its
+           children's heights don't contribute to its parent (#doc-
+           article), so the article collapses to ~700px and any content
+           past that (the prev/next chips, footnotes, etc.) overflows
+           past the viewport end, getting clipped behind the fixed
+           #mobile-nav at bottom: 0. Restore static positioning so the
+           document flow accounts for main's children. */
+        position: static !important;
+        max-width: 100vw !important;
+        min-width: 0 !important;
+    }
+    #scroll-container {
+        height: auto !important;
+        max-height: none !important;
+        overflow-y: visible !important;
+        overflow-x: clip !important;
+        max-width: 100vw !important;
+        min-width: 0 !important;
+    }
+    /* WebTUI's box-= decoration draws a frame anchored to the article's
+       box. On mobile the article is allowed to be tall (`height: auto`
+       above) and the *page* scrolls, so only random slices of the frame
+       cross the viewport at any time — reads as the box "moving" as you
+       scroll. Hide the decoration on phones; desktop keeps the border
+       because the article scrolls internally there. */
+    #doc-article::before,
+    #doc-article::after {
+        display: none !important;
+    }
+}
+
+.figure-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1ch;
+    margin-block: 1lh;
+    align-items: flex-start;
+
+    > p {
+        flex: 1 1 0;
+        min-width: 0;
+        margin: 0;
+    }
+
+    img,
+    svg {
+        width: 100%;
+        height: auto;
+        display: block;
+    }
+}
+
+/* Put related scaling plots together when the article has room. The inner
+   grid stacks them when its container is narrower than 130ch, keeping labels
+   readable beside the site sidebar. */
+.mermaid-chart-pair {
+    container-type: inline-size;
+    margin-block: 1lh;
+}
+
+.mermaid-chart-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1ch;
+}
+
+.mermaid-chart-grid > .mermaid {
+    min-width: 0;
+    margin-block: 0;
+    /* Neutral grid borders inside doc-side chart grids; everything else
+       comes from styles/pele.css. */
+    --pele-border: var(--foreground3);
+}
+
+@container (max-width: 130ch) {
+    .mermaid-chart-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Below the float breakpoint the figure is a normal block, but its
+   containing block is the full article column — which is wider than the
+   84ch prose cap between ~1024px and 1280px, so the chart hung out past
+   the text it belongs to. Cap it to the same measure as the prose. Above
+   1280px the float rule overrides this width. */
+.figure-margin {
+    max-width: var(--prose-measure);
+}
+
+/* ── Margin figure ───────────────────────────────────────────────────────
+   Running prose is capped at --prose-measure (84ch) and left-aligned, so on
+   a wide viewport the article column leaves a large dead gutter to its
+   right: ~36ch at 1280px, ~54ch at 1440px, ~111ch at 1920px. A chart that
+   only needs to be *read alongside* its paragraph can live in that gutter
+   instead of interrupting the text flow.
+
+   Mechanism: float right, then pull the figure out past the prose cap with
+   a negative right margin. The float's containing block is the full article
+   column (not the 84ch prose cap, which is a max-width on the prose
+   elements themselves), so `margin-right: calc(...)` isn't needed — the
+   float simply sits at the article's right edge and the capped paragraphs
+   flow past it on the left, untouched.
+
+   Placement: a float can only rise as high as the point it's declared, so
+   the <figure> must appear in source BEFORE the paragraph it should sit
+   beside, not after it.
+
+   Breakpoint: the gutter has to be wide enough to hold a legible chart
+   before the float is worth it. Measured on this layout, the article column
+   clears the 84ch prose cap by ~30ch at 1280px and by only ~14ch at 1100px,
+   so 1280px is the floor — below it the float is dropped and the figure
+   returns to full-width block flow. */
+@media (min-width: 1280px) {
+    .figure-margin {
+        float: right;
+        /* Track the gutter: whatever the article column has beyond the prose
+           cap, minus a 3ch gap so text never touches the figure. The max
+           keeps it from sprawling on an ultrawide display. Deliberately NOT
+           clamp() with a min: a floor larger than the real gutter would push
+           the float back over the prose and reflow the text around it, which
+           is exactly what this layout exists to avoid. The 1280px breakpoint
+           is what guarantees the computed width stays legible (~30ch+). */
+        width: min(calc(100% - var(--prose-measure) - 3ch), 52ch);
+        margin-inline-start: 3ch;
+        /* Flush with the top of the adjacent text. The figure is declared
+           immediately after the section heading so the float rises to the
+           top of the section body; zero top margin keeps its first pixel
+           level with the first line of prose beside it. */
+        margin-block: 0 1lh;
+    }
+
+    /* The caption is centered under the figure by the global rule; at margin
+       width that reads better left-aligned with a slightly tighter measure. */
+    .figure-margin > figcaption {
+        text-align: left;
+    }
+
+    /* Doc.astro forces a "vim blank line" (margin-block-start: 1lh
+       !important) onto the first child of an open heading-collapse
+       <details>. Declaring the margin figure first — which is what makes the
+       float rise to the top of the section — means the FLOAT absorbs that
+       gap: it gets pushed 1lh down while the in-flow paragraph beside it
+       keeps a 0 margin and sits 1lh higher, so the two are misaligned and
+       the section loses its blank line.
+
+       Hand the gap back to the first in-flow element: zero it on the float
+       and re-apply it to whatever follows. Needs !important + higher
+       specificity to beat the Doc.astro rule. */
+    .heading-collapse[open] > summary + .figure-margin {
+        margin-block-start: 0 !important;
+    }
+    .heading-collapse[open] > summary + .figure-margin + * {
+        margin-block-start: 1lh !important;
+    }
+
+    /* If the figure is taller than the prose it sits beside, the float would
+       otherwise bleed down into the NEXT section and shove that section's
+       first paragraphs sideways. Headings clear it so a margin figure can
+       never escape the section that declared it. Inert on pages with no
+       floats, which is every page that doesn't use .figure-margin. */
+    #doc-article :is(h1, h2, h3, h4, h5, h6) {
+        clear: both;
+    }
+
+    /* Reader view narrows #doc-article to --reader-width, which can be
+       NARROWER than the 84ch prose cap. The media query above is
+       viewport-based and can't see that, so the gutter calc goes negative
+       and the figure collapses to zero width — it vanishes off the page.
+       Reader is a deliberately single-column mode anyway, so opt out of the
+       float there and let the figure be a normal full-width block. */
+    html[data-reader] .figure-margin {
+        float: none;
+        width: 100%;
+        margin-inline-start: 0;
+        margin-block: 1lh;
+    }
+
+    html[data-reader] .figure-margin > figcaption {
+        text-align: center;
+    }
+}
+
+.post-meta {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1ch;
+    color: var(--foreground2);
+    padding: 0;
+    line-height: 1lh;
+    flex-shrink: 0;
+    margin-block-start: 2ch;
+    margin-block-end: 0;
+    /* Cap to the prose measure so space-between doesn't fling the actions
+       group out to the full #main-content width (~429px past where the
+       article text ends). max-width, not width: --prose-measure is a flat
+       84ch with no responsive override, so a fixed width would resolve to
+       ~672px and overflow a 372px mobile column. Mirrors the body prose cap
+       (global.css). */
+    max-width: var(--prose-measure);
+}
+
+.post-description {
+    color: var(--foreground2);
+    font-style: italic;
+    margin-block: 1lh 1lh;
+    flex-shrink: 0;
+}
+.post-description code {
+    font-style: normal;
+    color: var(--foreground1);
+    background-color: var(--background1);
+    padding: 0 0.5ch;
+}
+
+.post-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 1ch;
+    flex-wrap: wrap;
+
+    .date-short {
+        display: none;
+    }
+
+    @media (max-width: 480px) {
+        .post-meta-links,
+        .share-buttons {
+            display: none;
+        }
+
+        .date-long {
+            display: none;
+        }
+
+        .date-short {
+            display: inline;
+        }
+    }
+}
+
+.post-meta-item {
+    text-decoration: none;
+}
+
+.post-meta-tag {
+    text-decoration: none;
+}
+
+/* Tinted badge variants for the meta row.
+   The default webtui badge composes its background from a gradient (middle)
+   plus ::before/::after fills (sides), with a 1px overlap between them so
+   opaque colors don't show anti-aliasing gaps. With a translucent tint that
+   1px overlap doubles the alpha and shows as a darker vertical line — so we
+   kill the gradient/pseudo backgrounds and paint the whole rectangle with a
+   single solid background-color instead. */
+.post-meta-item,
+.post-meta-source,
+.post-meta-raw {
+    &.post-meta-author,
+    &.post-meta-date,
+    &.post-meta-updated,
+    &.post-meta-reading,
+    &.post-meta-source,
+    &.post-meta-raw {
+        background-image: none;
+        background-color: var(--badge-color);
+        color: var(--badge-text);
+        &::before,
+        &::after {
+            background-color: transparent;
+        }
+    }
+}
+
+/* Neutral gray badges — same neutral palette as the mermaid theme */
+.post-meta-author,
+.post-meta-date,
+.post-meta-updated,
+.post-meta-reading {
+    --badge-color: var(--background2);
+    --badge-text: var(--foreground1);
+}
+
+/* Icon-only action badges (source = GitHub blob, raw = raw file) sized +
+   animated to match the share buttons: tinted accent background + the same
+   translate + box-shadow "pop" on hover/focus. Each gets its own accent so
+   the action row reads as a set of distinct colored chips like the share
+   group (copy/twitter/bluesky). Kill the WebTUI badge gradient + pseudo
+   fills so the tint paints flat. */
+.post-meta-source,
+.post-meta-raw {
+    box-sizing: border-box;
+    width: 3ch;
+    padding: 0;
+    justify-content: center;
+    text-align: center;
+    border: 1px solid transparent;
+    border-radius: 0;
+    cursor: pointer;
+    background-image: none;
+    background-color: var(--badge-color);
+    color: var(--badge-text);
+    transition:
+        color 0.1s linear,
+        background-color 0.1s linear,
+        border-color 0.1s linear,
+        transform 0.1s ease-out,
+        box-shadow 0.1s ease-out;
+
+    &::before,
+    &::after {
+        background-color: transparent;
+    }
+
+    &:hover,
+    &:focus-visible {
+        transform: translate(-1px, -1px);
+        box-shadow: 2px 2px 0 0 var(--chip-accent);
+    }
+    &:active {
+        transform: translate(0, 0);
+        box-shadow: 1px 1px 0 0 var(--chip-accent);
+    }
+}
+
+/* GitHub source link — purple accent. */
+.post-meta-source {
+    --chip-accent: var(--purple);
+    --badge-color: color-mix(in srgb, var(--background0), var(--purple) 18%);
+    --badge-text: var(--purple);
+
+    &:hover,
+    &:focus-visible {
+        --badge-color: color-mix(
+            in srgb,
+            var(--background0),
+            var(--purple) 30%
+        );
+        color: var(--purple);
+        border-color: var(--purple);
+    }
+}
+
+/* Raw source file — orange accent. */
+.post-meta-raw {
+    --chip-accent: var(--orange);
+    --badge-color: color-mix(in srgb, var(--background0), var(--orange) 18%);
+    --badge-text: var(--orange);
+
+    &:hover,
+    &:focus-visible {
+        --badge-color: color-mix(
+            in srgb,
+            var(--background0),
+            var(--orange) 30%
+        );
+        color: var(--orange);
+        border-color: var(--orange);
+    }
+}
+
+.post-meta-links {
+    display: inline-flex;
+    gap: 0.5ch;
+}
+
+/* ── Statusline: flat lualine look ───────────────────────────────────────
+   The #vim-statusline / .vsl-* rules moved to src/styles/statusline.css so the
+   landing page can load JUST them (via Intro.astro) instead of all of Doc.css.
+   Doc pages get them via Doc.astro's <style is:global> block, which imports
+   statusline.css right before this file. The reader-mode / mobile
+   `#vim-statusline { display:none }` rules below (in the responsive + reader
+   blocks) stay here — they are doc-page-only. */
+
+h1::before {
+    content: '#';
+    display: var(--h1-prefix, inline);
+    color: var(--h1);
+    margin-inline-end: 1ch;
+}
+h2::before {
+    content: '##';
+    color: var(--h2);
+    margin-inline-end: 1ch;
+}
+h3::before {
+    content: '###';
+    color: var(--h3);
+    margin-inline-end: 1ch;
+}
+h4::before {
+    content: '####';
+    color: var(--h4);
+    margin-inline-end: 1ch;
+}
+h5::before {
+    content: '#####';
+    color: var(--h5);
+    margin-inline-end: 1ch;
+}
+h6::before {
+    content: '######';
+    color: var(--h6);
+    margin-inline-end: 1ch;
+}
+
+/* #sidebar-toggle now lives in the top #sidebar-actions row as a plain
+   .sidebar-action icon button (collapse-left / hamburger glyph), so it
+   inherits that styling. The old bottom-bar rules (#toc-toggle below)
+   belong to the removed right-TOC column. */
+#toc-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    white-space: nowrap;
+    box-sizing: border-box;
+    bottom: 0;
+    right: 0;
+    z-index: 3;
+    color: var(--foreground3);
+    background-color: var(--background0);
+    border: none;
+    width: min-content;
+    left: 1ch;
+    line-height: inherit;
+}
+
+.key-z[data-active='true'] {
+    color: var(--accent);
+}
+
+#sidebar:focus-within .key-h {
+    color: var(--accent);
+}
+
+#toc-sidebar:focus-within .key-l {
+    color: var(--accent);
+}
+
+#toc-toggle:hover {
+    color: var(--yellow);
+}
+
+#sidebar-container {
+    display: flex;
+    /* Default to auto (fit the tree's natural width) instead of a fixed 32ch;
+       the resizer sets an explicit px value on --sidebar-width when dragged.
+       min-width: 23ch — wide enough to contain the natural content (file tree
+       + nested TOC headings). The container is overflow:visible, so a
+       narrower floor lets the rows spill past the right edge and overlap the
+       article text, which reads as a stray dark vertical seam at the boundary.
+       Keeping the floor at/above content width prevents that collision. */
+    width: var(--sidebar-width, auto);
+    /* Cap at 90vw (not 100vw) so a wide drag / long tree row always leaves
+       a viewport-edge gutter and can't push the article fully offscreen. */
+    max-width: 90vw;
+    min-width: 23ch;
+    flex: 0 0 var(--sidebar-width, auto);
+    /* No extra left inset: #doc-columns already sits ~2ch in from the
+       viewport edge (outer wrapper gutter), so the file tree lines up with
+       the page's natural left margin without an additional 1ch here. */
+}
+
+#sidebar-container.collapsed {
+    /* Wide enough to show the vertical #sidebar-actions icon column without
+       clipping the chips' right border. The chips sit at the nav's 1ch
+       left padding and are ~27px wide; container is overflow:hidden, so it
+       needs ~left-pad + chip + buffer. 5ch clears it. (Was 1.25lh, sized
+       for the old vertical text toggle bar, which clipped the icon chips.) */
+    max-width: 5ch;
+    width: 5ch;
+    min-width: 5ch;
+    flex-basis: 5ch;
+}
+
+#sidebar-container.collapsed + #sidebar-resizer {
+    display: none;
+}
+
+#sidebar-container.collapsed {
+    /* overflow: visible so the collapsed action chips (and their hover lift /
+       border) aren't clipped at the 5ch container edge. The file tree is
+       hidden in the collapsed state, so nothing else leaks out — verified
+       no element overflows the container's right edge. */
+    overflow: visible;
+}
+
+/* (Collapsed-state #sidebar-toggle vertical-bar rules removed — the toggle
+   is now a .sidebar-action in the top row, which the collapsed
+   #sidebar-actions column rule already stacks + keeps reachable.) */
+
+/* #sidebar-resizer { */
+/*     flex: 0 0 0.5ch; */
+/*     align-self: stretch; */
+/*     height: auto; */
+/*     cursor: col-resize; */
+/*     background: var(--background1); */
+/*     border-left: 1px solid var(--background2); */
+/*     border-right: 1px solid var(--background2); */
+/*     margin-block: 0.5lh; */
+/* } */
+/**/
+/* #sidebar-resizer:hover, */
+/* #sidebar-resizer.dragging { */
+/*     background: var(--background0); */
+/*     border-color: var(--foreground2); */
+/* } */
+
+/* .key-z { */
+/*     opacity: 0.35; */
+/* } */
+/* .key-l { */
+/*     opacity: 0.35; */
+/* } */
+/* .key-bracket { */
+/*     opacity: 0.35; */
+/* } */
+
+#sidebar-resizer,
+#toc-resizer {
+    /* Thin 1ch grab zone with a solid 2px divider on its right edge
+       (var(--background3)); brightens to accent on hover/drag so it reads as
+       draggable. (Was a 1.5ch strip with negative margins and a centred
+       gradient line — replaced with a plain right border per design.) */
+    flex: 0 0 1ch;
+    position: relative;
+    z-index: 4;
+    align-self: stretch;
+    height: auto;
+    cursor: col-resize;
+    background-image: none;
+    border-right: 2px dashed var(--background1);
+    transition: border-color 0.1s linear;
+    /* The element itself is only ~9px wide, which is a fussy target (the
+       usual floor for a pointer target is ~24px). Rather than widen the
+       visible strip — which would move the divider and eat column space —
+       the ::before below extends the HIT AREA into the dead space on
+       either side. The line stays exactly where it is. */
+    touch-action: none;
+}
+
+/* Invisible grab pad. An absolutely-positioned child is out of flow, so
+   negative offsets extend the pointer target without changing layout or
+   moving the visible line.
+
+   The offsets are NOT symmetric, because the box is not centred on its own
+   divider: the line is the border on the box's RIGHT edge, so the 8.5px box
+   already sits entirely to the left of the line. Padding both sides equally
+   would put the zone almost entirely on the sidebar side of the line — which
+   is exactly the bug this replaced: the old -14/-7 pair reached 21px left of
+   the line but only 4px right of it (measured), so aiming at or just right of
+   the line — the natural target — missed. It also overlapped the nearest
+   sidebar link by ~5px, stealing its clicks.
+
+   Measured free space at 1600px: 8.5px before the nearest sidebar link on
+   the left, 17px before the H1 on the right. These offsets centre a ~26px
+   zone on the line (~12px each side) and stay clear of both. */
+#sidebar-resizer::before,
+#toc-resizer::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -5px;
+    right: -12px;
+    cursor: inherit;
+}
+
+#sidebar-resizer:hover,
+#sidebar-resizer.dragging,
+#toc-resizer:hover,
+#toc-resizer.dragging {
+    border-right-color: var(--accent);
+}
+
+#toc-container {
+    display: flex;
+    width: var(--toc-width, 34ch);
+    max-width: 100vw;
+    min-width: 16ch;
+    margin-right: 1ch;
+    flex: 0 0 var(--toc-width, 34ch);
+}
+
+#toc-container.collapsed {
+    max-width: 1lh;
+    width: 1lh;
+    min-width: 1lh;
+    flex-basis: 1lh;
+    overflow: hidden;
+}
+
+#toc-container.collapsed #toc-list-container {
+    display: none;
+}
+
+#toc-resizer:has(+ #toc-container.collapsed) {
+    display: none;
+}
+
+#toc-container.collapsed #toc-sidebar #toc-toggle {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    min-width: 0;
+    max-inline-size: none;
+    width: 1lh;
+    height: 7ch;
+    margin-left: 0;
+    padding: 0;
+    writing-mode: vertical-rl;
+    transform: none;
+    /* background-color: var(--button-secondary); */
+    background-color: var(--background2);
+    color: var(--button-primary);
+    margin-inline-start: 1.4ch;
+}
+
+/* #toc-container.collapsed #toc-toggle code { */
+/*     font-size: 0.9em; */
+/* } */
+
+/* #toc-resizer { */
+/*     flex: 0 0 0.5ch; */
+/*     align-self: stretch; */
+/*     height: auto; */
+/*     cursor: col-resize; */
+/*     background: var(--background1); */
+/*     border-left: 1px solid var(--background2); */
+/*     border-right: 1px solid var(--background2); */
+/*     margin-block: 0.5lh; */
+/* } */
+/**/
+/* #toc-resizer:hover, */
+/* #toc-resizer.dragging { */
+/*     background: var(--background0); */
+/*     border-color: var(--foreground2); */
+/* } */
+
+#toc-sidebar {
+    /* margin-inline: 1ch; */
+    position: relative;
+    display: flex;
+    flex: 1;
+
+    #toc-toggle {
+        position: absolute;
+        bottom: 0;
+        z-index: 3;
+        background-color: var(--background0);
+        width: min-content;
+        right: 2ch;
+        left: auto;
+    }
+
+    &:focus-within {
+        --box-border-color: var(--focus-region-border);
+    }
+}
+
+#toc-list-container {
+    position: absolute;
+    inset: 0ch;
+    padding: 0 1ch;
+    overflow-y: auto;
+    margin-inline: 0;
+    top: 1.5ch;
+    margin-block-end: 3ch;
+}
+
+#toc-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#main-content li > details:not(.footnote-popover),
+#main-content li > p > details:not(.footnote-popover) {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* When a <details> (accordion or callout) is nested as a direct child
+   of an <li>, align it with the text above. The list marker is already
+   outside the li content edge, so adding a left margin here double-indents
+   the callout.
+   `!important` because the webtui base.css ships a global
+   `*{margin:0}` reset inside @layer base that, due to a quirk in how
+   Astro/Lightning CSS resolve unlayered rules in this project, beats
+   even high-specificity unlayered rules on margin. */
+#main-content li > details:not(.footnote-popover) {
+    margin-left: 0 !important;
+    width: 100%;
+    /* The `*` reset zeroes every margin, and nothing else targets a
+       <details> nested in a list item — so a collapsed disclosure (the
+       "+ Output" toggles) sat flush against the code block above it and
+       the next list item below. Half a line on each side, matching the
+       code block's own margin-block, so the three stack on one rhythm. */
+    margin-block: 0.5lh !important;
+}
+
+#main-content details[is-~='accordion'] + details[is-~='accordion'] {
+    margin-top: 0.5lh;
+}
+
+/* Sibling spacing override: when a heading-section accordion follows a
+   callout-note (or any details), enforce the heading-section's own top
+   margin instead of the generic adjacent-sibling 0.5lh. */
+#main-content
+    details[is-~='accordion']
+    + .heading-collapse[data-heading-level='2'] {
+    margin-top: 1lh !important;
+}
+#main-content
+    details[is-~='accordion']
+    + .heading-collapse[data-heading-level='3'] {
+    margin-top: 1lh !important;
+}
+#main-content
+    details[is-~='accordion']
+    + .heading-collapse:is(
+        [data-heading-level='4'],
+        [data-heading-level='5'],
+        [data-heading-level='6']
+    ) {
+    margin-top: 0 !important;
+}
+
+#main-content :is(h1, h2, h3, h4, h5, h6) {
+    /* Vim-style: top margin + a blank line below the heading. */
+    margin-block: 1lh 2lh;
+    &::before {
+        content: none;
+    }
+
+    /* `##`/`###` prefix — wiggles on direct heading hover. Pivot from
+       the right edge so the rotation tucks INTO the 1ch gap between
+       the prefix and the heading text instead of overflowing left and
+       getting clipped against the page margin. */
+    .heading-anchor {
+        text-decoration: none;
+        display: inline-block;
+        transform-origin: right center;
+        transition:
+            transform 180ms ease-out,
+            color 100ms linear;
+    }
+    &:hover > .heading-anchor {
+        transform: rotate(-6deg);
+    }
+}
+
+#main-content > :first-child:is(h1, h2, h3, h4, h5, h6) {
+    margin-block-start: 0;
+}
+
+/* Headings nested inside an accordion summary already get spacing from the
+   summary's own background band — kill the heading's own block margin so it
+   doesn't double up. The section spacing instead lives on the
+   .heading-collapse <details> wrapper below. */
+#main-content .heading-collapse > summary > :is(h2, h3, h4, h5, h6) {
+    margin-block: 0 !important;
+}
+
+/* Move the heading top/bottom margin onto the accordion wrapper so adjacent
+   sections breathe even when the inner heading itself has zero margin. The
+   `!important` rule at line 2007 in Doc.astro sets `margin: 0 !important;`
+   on .heading-collapse, so we override with !important here. */
+#main-content
+    .heading-collapse:is([data-heading-level='2'], [data-heading-level='3']) {
+    margin-block: 1lh 0 !important;
+}
+#main-content
+    .heading-collapse:is(
+        [data-heading-level='4'],
+        [data-heading-level='5'],
+        [data-heading-level='6']
+    ) {
+    margin-block: 1lh 0 !important;
+}
+
+/* Two adjacent CLOSED heading-collapse accordions (e.g. the year stack
+   2025/2024/2023/...) should sit tight — the colored bands are already a
+   strong visual rhythm, no extra spacing needed.
+
+   `:has()` was being silently dropped from the bundled CSS, so instead
+   we kill margin-bottom on EVERY closed band and let any subsequent
+   sibling (closed or open) restore its own top margin via the existing
+   adjacent-sibling rules. */
+#main-content .heading-collapse:not([open]) {
+    margin-bottom: 0 !important;
+}
+#main-content .heading-collapse:not([open]) + .heading-collapse:not([open]) {
+    margin-top: 0 !important;
+}
+/* When a closed band is followed by an OPEN band (or any other content),
+   restore the section break. Targets the OPEN sibling so it owns its own
+   top margin. */
+#main-content .heading-collapse:not([open]) + .heading-collapse[open] {
+    margin-top: 1lh !important;
+}
+#main-content .heading-collapse:not([open]) + :not(.heading-collapse) {
+    margin-top: 1lh !important;
+}
+
+/* First section heading on a page shouldn't push the page down. */
+#main-content > .heading-collapse:first-child {
+    margin-block-start: 0 !important;
+}
+
+#main-content :is(h2) {
+}
+
+#main-content h1 .heading-anchor {
+    color: var(--h1);
+}
+#main-content h2 .heading-anchor {
+    color: var(--h2);
+}
+#main-content h3 .heading-anchor {
+    color: var(--h3);
+}
+#main-content h4 .heading-anchor {
+    color: var(--h4);
+}
+#main-content h5 .heading-anchor {
+    color: var(--h5);
+}
+#main-content h6 .heading-anchor {
+    color: var(--h6);
+}
+
+#toc-list li {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    &::before {
+        content: none;
+    }
+}
+
+#toc-list a {
+    display: block;
+    position: relative;
+    color: var(--foreground2);
+    text-decoration: none;
+    outline: none;
+    /* padding-inline: 0.5ch; */
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    transition:
+        background-color 100ms linear,
+        color 100ms linear,
+        box-shadow 100ms linear;
+    /* line-height: 1.3; */
+}
+
+/* H3–H6 items hidden by default, revealed per-section by JS */
+#toc-list li:has(> a:is(.depth-3, .depth-4, .depth-5, .depth-6)) {
+    display: none;
+}
+
+#toc-list li:has(> a:is(.depth-3, .depth-4, .depth-5, .depth-6)).toc-visible {
+    display: list-item;
+}
+
+#toc-list a:is(.depth-3, .depth-4, .depth-5, .depth-6)::before {
+    content: '';
+}
+
+#toc-list a.depth-1.active::before {
+    content: '#';
+    color: var(--h1);
+}
+#toc-list a.depth-2.active::before {
+    content: '##';
+    color: var(--h2);
+}
+#toc-list a.depth-3.active::before {
+    content: '###';
+    color: var(--h3);
+}
+#toc-list a.depth-4.active::before {
+    content: '####';
+    color: var(--h4);
+}
+#toc-list a.depth-5.active::before {
+    content: '#####';
+    color: var(--h5);
+}
+#toc-list a.depth-6.active::before {
+    content: '#######';
+    color: var(--h6);
+}
+
+#toc-list .depth-1 {
+    padding-inline-start: 0;
+}
+
+#toc-list .depth-2 {
+    padding-inline-start: 0;
+}
+
+#toc-list .depth-3 {
+    padding-inline-start: 2ch;
+}
+
+#toc-list .depth-4 {
+    padding-inline-start: 4ch;
+}
+
+#toc-list .depth-5 {
+    padding-inline-start: 6ch;
+}
+
+#toc-list .depth-6 {
+    padding-inline-start: 8ch;
+}
+
+/* Nested TOC rows use quiet square connector rails, like a compact tree
+   navigator. Each deeper level keeps its ancestor rails and adds one branch;
+   the guides sit behind the label and stay neutral in both themes. */
+#toc-list a:is(.depth-3, .depth-4, .depth-5, .depth-6) {
+    background-image: repeating-linear-gradient(
+        to right,
+        var(--foreground3) 0 0.125ch,
+        transparent 0.125ch 2ch
+    );
+    background-size: var(--toc-guide-width) 100%;
+    background-position: 0.5ch 0;
+    background-repeat: no-repeat;
+}
+
+#toc-list a.depth-3 {
+    --toc-guide-width: 2ch;
+    --toc-branch-x: 0.5ch;
+}
+#toc-list a.depth-4 {
+    --toc-guide-width: 4ch;
+    --toc-branch-x: 2.5ch;
+}
+#toc-list a.depth-5 {
+    --toc-guide-width: 6ch;
+    --toc-branch-x: 4.5ch;
+}
+#toc-list a.depth-6 {
+    --toc-guide-width: 8ch;
+    --toc-branch-x: 6.5ch;
+}
+
+#toc-list a:is(.depth-3, .depth-4, .depth-5, .depth-6)::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: var(--toc-branch-x);
+    top: 50%;
+    width: 1ch;
+    border-top: 0.125ch solid var(--foreground3);
+}
+
+#toc-list a .toc-tree-prefix {
+    display: none;
+}
+
+#toc-list a.active {
+    color: var(--foreground0);
+    background-color: oklch(
+        from var(--background1, var(--foreground, #838383))
+            calc(l * var(--oklch-scale, 0.85)) c h / 0.1
+    );
+    box-shadow: inset 0.125ch 0 0 currentColor;
+}
+
+#toc-list a.depth-1.active {
+    color: var(--h1);
+}
+
+#toc-list a.depth-2.active {
+    color: var(--h2);
+}
+
+#toc-list a.depth-3.active {
+    color: var(--h3);
+}
+
+#toc-list a.depth-4.active {
+    color: var(--h4);
+}
+
+#toc-list a.depth-5.active {
+    color: var(--h5);
+}
+
+#toc-list a.depth-6.active {
+    color: var(--h6);
+}
+
+#toc-list a:hover {
+    background-color: var(--focus-hover-bg);
+}
+
+#toc-list a:focus-visible,
+#toc-list a[data-vim-focused='true']:focus {
+    background-color: var(--focus-bg-strong);
+    color: var(--focus-fg);
+    outline: var(--focus-ring-size) solid var(--focus-marker);
+    outline-offset: calc(-1 * var(--focus-ring-size));
+    text-decoration: none;
+}
+
+#toc-list a.depth-1.active:focus-visible,
+#toc-list a.depth-1.active[data-vim-focused='true']:focus {
+    color: var(--h1);
+}
+
+#toc-list a.depth-2.active:focus-visible,
+#toc-list a.depth-2.active[data-vim-focused='true']:focus {
+    color: var(--h2);
+}
+
+#toc-list a.depth-3.active:focus-visible,
+#toc-list a.depth-3.active[data-vim-focused='true']:focus {
+    color: var(--h3);
+}
+
+#toc-list a.depth-4.active:focus-visible,
+#toc-list a.depth-4.active[data-vim-focused='true']:focus {
+    color: var(--h4);
+}
+
+#toc-list a.depth-5.active:focus-visible,
+#toc-list a.depth-5.active[data-vim-focused='true']:focus {
+    color: var(--h5);
+}
+
+#toc-list a.depth-6.active:focus-visible,
+#toc-list a.depth-6.active[data-vim-focused='true']:focus {
+    color: var(--h6);
+}
+
+#sidebar-container.collapsed #category-container {
+    display: none;
+}
+
+#sidebar-container.collapsed #sidebar-actions {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 20;
+    flex-direction: column;
+    /* Gap between chips + a little right/bottom padding on the column so
+       the diagonal hover shadow has room to render fully instead of being
+       clipped at a chip/container edge. The gap (0.5ch ≈ 4px) clears the
+       shadow's 2px downward offset (no overlap with the chip below); the
+       padding clears its 2px rightward offset (renders inside the
+       container, which is overflow:visible). */
+    gap: 0.5ch;
+    padding-right: 3px;
+    padding-bottom: 3px;
+    margin: 0;
+    height: auto;
+
+    .sidebar-action {
+        /* Same padding as the horizontal action row (0.2lh 0.75ch) so the
+           collapsed chips are identical squares to the expanded ones. The
+           gap above separates them, so each keeps its full four-sided
+           border (no dedup needed). */
+        padding: 0.2lh 0.75ch !important;
+        justify-content: center;
+
+        /* Same diagonal "lifted key" hover as the horizontal action row
+           (translate(-1px,-1px) + 2px 2px shadow), plus an accent border +
+           tint. The gap + column padding above give the shadow room so it
+           renders fully rather than being clipped by the next chip or the
+           container edge. */
+        &:hover,
+        &:focus-visible,
+        &[data-vim-focused='true'] {
+            transform: translate(-1px, -1px);
+            box-shadow: 2px 2px 0 0 var(--chip-accent);
+            border-color: var(--chip-accent);
+            background-color: color-mix(
+                in oklch,
+                var(--background0),
+                var(--chip-accent) 15%
+            );
+        }
+
+        &:active {
+            transform: translate(0, 0);
+            box-shadow: 1px 1px 0 0 var(--chip-accent);
+        }
+    }
+}
+
+#scroll-container {
+    position: relative;
+    flex-grow: 1;
+    overflow-y: auto;
+    height: auto;
+
+    #main-content {
+        position: absolute;
+        inset: 0lh 1ch;
+        display: flex;
+        flex-direction: column;
+        gap: 0ch;
+        overflow-x: hidden;
+        color: var(--foreground1);
+        /* Inset the content 2ch from the box edges but pull the box itself
+           1ch wider each side (net: content gains a ~1ch gutter on both
+           sides, the box grows 1ch). The gutter lives INSIDE the overflow-x:
+           hidden boundary, so a heading's hover box / drop-shadow (and the
+           heading negative-margin below, which hangs the box 1ch left) render
+           into it instead of being clipped. Verified no horizontal overflow
+           at desktop or mobile widths (mobile #main-content is overflow-x:
+           clip, which contains the negative margin). */
+        padding-inline: 2ch;
+        margin-inline: -1ch;
+
+        /* Cap the measure of running prose for readability: on a wide
+           monitor the article column is 180ch+, which makes body text a
+           chore to read (the eye loses the next line on the return sweep).
+           The cap itself is --prose-measure (set in global.css :root, single
+           source of truth shared with the callout / collapsed-heading caps).
+           Prose uses --prose-measure; code blocks and tables use the wider
+           --structured-measure cap. Diagrams and figure rows remain full
+           width. Left-aligned: max-width leaves the slack on the
+           right (margin-inline stays 0), so the column stays anchored to the
+           sidebar rather than floating centered.
+           NB: most prose is nested inside .heading-collapse <details>, so
+           this can't be a direct-child (`> *`) rule — it matches the prose
+           tags at any depth. */
+        :is(p, ul, ol, dl, blockquote, h1, h2, h3, h4, h5, h6) {
+            max-width: var(--prose-measure);
+        }
+
+        /* Author-written disclosures get the same cap as the prose around
+           them. A callout accordion is already capped in global.css, but a
+           plain `<details is-="accordion">` was not, so its summary band ran
+           the full article column (180ch+ on a wide monitor) while the
+           paragraph above it stopped at 84ch — the band visibly overhung the
+           text it belonged to.
+
+           `:not(.heading-collapse)` is the important exclusion: the
+           heading-section wrappers are structural, not content. They contain
+           the capped prose tags above and must stay full-column, or every
+           code block and table on the site would inherit the prose ceiling
+           from its enclosing section.
+
+           Only the box is capped. Code blocks and tables keep their wider
+           structured-content measure. */
+        details[is-~='accordion']:not(.heading-collapse) {
+            max-width: var(--prose-measure);
+        }
+
+        /* …except that capping `ul, ol` also caps everything inside a list
+           item, so a code block nested in a list inherited the prose
+           ceiling and got clipped (measured: 1651px of content squeezed
+           into 663px). Let the list grow to the full column when it
+           contains a code block, and let that block use the room.
+
+           `100%`, NOT `none`: removing the cap outright lets a long-line
+           block size to its content and blow past the column — measured
+           484px of overflow at 390px, silently clipped by #main-content's
+           overflow-x. Capping at the container keeps the block inside the
+           column and lets its own overflow-x scroll the long lines. */
+        :is(ul, ol):has(> li > pre.astro-code) {
+            max-width: 100%;
+        }
+        li > pre.astro-code {
+            max-width: min(var(--structured-measure), 100%);
+        }
+        /* Keep the list's own prose at the readable measure even though the
+           list box is now wider than it.
+
+           `li > p` is `display: inline` elsewhere in this file, and
+           max-width does not apply to inline boxes — so capping the <p>
+           alone silently did nothing and the text ran to the widened list
+           (measured 907px against a 714px cap). Cap the <li> itself, which
+           IS a block, and let the code block opt back out below. */
+        :is(ul, ol):has(> li > pre.astro-code) > li {
+            max-width: var(--prose-measure);
+        }
+        /* …and let the code block use the full column despite that cap.
+           The <li> is capped at the prose measure, so the block escapes it
+           by sizing against the LIST (which runs the full column) rather
+           than its parent: `100cqw` with the list as the query container.
+           Bounded, not unbounded — `max-width: none` + `width: max-content`
+           let long-line blocks run up to 353px past the column, where
+           #main-content silently clipped them. */
+        :is(ul, ol):has(> li > pre.astro-code) {
+            container-type: inline-size;
+        }
+        :is(ul, ol):has(> li > pre.astro-code) > li > pre.astro-code {
+            max-width: 100cqw;
+            width: min(max-content, 100cqw);
+        }
+
+        strong {
+            /* color: var(--foreground0); */
+            -moz-osx-font-smoothing: grayscale;
+            -webkit-font-smoothing: subpixel-antialiased;
+        }
+
+        :is([tabindex='0'], a[href], summary) {
+            position: relative;
+            outline: none;
+            /* Keep background-size in the transition so the resting link bar
+               retracts as the wavy hover underline appears (global.css). */
+            transition:
+                background-color 100ms linear,
+                color 150ms ease-out,
+                outline-color 100ms linear,
+                background-size 150ms ease-out;
+        }
+
+        /* :is([tabindex='0'], summary):hover { */
+        /*     background-color: var(--focus-hover-bg); */
+        /* } */
+
+        /* A single outline ring around the focused block, drawn with a
+           negative offset so it sits just inside the element's edge. outline
+           paints in its own layer (not the box model), so unlike the old inset
+           "rail" box-shadow it never overlaps the first glyph of flush-left
+           text and never needs a reserved left gutter — the gutter padding was
+           what extended code-block / figure backgrounds and left a stray grey
+           line beside the line numbers. The faint wash + accent text remain
+           for emphasis. */
+        :is([tabindex='0'], a[href], summary):not(.icon-flex a):not(
+                .footnote-popover > summary
+            ):not(.footnote-popover summary *):focus-visible,
+        :is([tabindex='0'], a[href], summary):not(.icon-flex a):not(
+                .footnote-popover > summary
+            ):not(.footnote-popover summary *)[data-vim-focused='true']:focus {
+            background-color: var(--focus-bg-strong);
+            color: var(--focus-fg);
+            outline: var(--focus-ring-size) solid var(--focus-marker);
+            outline-offset: calc(-1 * var(--focus-ring-size));
+            text-decoration: none;
+        }
+
+        /* Code blocks use ::after for their language chip; their tabindex is
+           for keyboard focus and must not replace that chip with this marker. */
+        :is(
+            [tabindex='0']:not(a[href]):not([is-~='badge']):not(pre.astro-code),
+            summary
+        )::after {
+            content: '';
+            position: absolute;
+            inset-inline-start: -1ch;
+            inset-block-start: 0;
+            color: transparent;
+            width: 1ch;
+            pointer-events: none;
+        }
+
+        .next,
+        .prev {
+            text-decoration: none;
+            /* WebTUI draws the box-= border with currentColor, and these
+               are <a> links (so the border was inheriting the blue link
+               color). Set color to background3 for a muted grey frame;
+               the title span below is re-pinned to the link color so only
+               the border greys out, not the text. */
+            color: var(--background3);
+            --box-border-color: currentColor;
+            transition:
+                color 120ms ease-out,
+                transform 0.1s ease-out;
+            /* The box-shadow lift lives on ::before (the WebTUI frame), so
+               animate it there too. */
+            &::before {
+                transition: box-shadow 0.1s ease-out;
+            }
+            /* The destination title keeps the link color (the box's color
+               is now grey for the border). */
+            & span[pad-] {
+                color: var(--url);
+            }
+            /* Hover/focus: the whole notched chip turns accent — border,
+               badge, title — and lifts up-left with a hard TUI
+               shadow. WebTUI draws the frame as a ::before (covering the
+               lower half; the badge notches the top), so the shadow rides
+               ::before to lift the frame as one unit; recoloring the badge
+               too keeps the top notch lifting with it. */
+            &:focus,
+            &:hover {
+                color: var(--accent);
+                --box-border-color: var(--accent);
+                transform: translate(-2px, -2px);
+            }
+            &:focus::before,
+            &:hover::before {
+                box-shadow: 4px 4px 0 0 var(--accent);
+            }
+            /* Badge chip (the [b]ack / [n]ext label) picks up the accent too
+               so the top notch lifts visually with the frame. */
+            &:focus [is-='badge'],
+            &:hover [is-='badge'] {
+                --badge-color: var(--accent);
+            }
+            /* Pressed: snap flat with a smaller shadow. */
+            &:active {
+                transform: translate(0, 0);
+            }
+            &:active::before {
+                box-shadow: 2px 2px 0 0 var(--accent);
+            }
+            /* Keep the title text accent-colored too on hover (it's pinned
+               to --url at rest by the span[pad-] rule above). */
+            &:focus span[pad-],
+            &:hover span[pad-] {
+                color: var(--accent);
+            }
+        }
+
+        :is([tabindex='0']:not(a[href]), summary):focus-visible::after,
+        :is(
+                [tabindex='0']:not(a[href]),
+                summary
+            )[data-vim-focused='true']:focus::after {
+            color: var(--focus-marker);
+        }
+
+        li > p + p {
+            display: block;
+        }
+
+        li > p + p::before {
+            content: none;
+        }
+
+        /* `:not(.astro-code)` — shiki code blocks set their own 0.5lh
+           vertical padding (global.css) to keep the language badge off the
+           first line of code. This rule was written when those blocks had
+           none, and zeroing padding-block here silently undid it for every
+           code block nested in a list item. Plain <pre> still gets flushed. */
+        li > :is(pre, [is-~='pre']):not(.astro-code) {
+            padding-block: 0;
+        }
+        li > :is(pre, [is-~='pre']) {
+            text-indent: 0;
+        }
+
+        /* Outside markers reserve a stable gutter for each ordered-list
+           item, so wrapped lines start exactly with the item text. An
+           inside marker plus a hanging text-indent approximated that gutter
+           and drifted by the marker's actual font width. */
+        ol {
+            list-style-position: outside;
+        }
+        ol li {
+            text-indent: 0;
+        }
+
+        /* The custom marker sits in the existing 2ch gutter, outside the
+           text flow. Wrapped lines therefore align with the first line. */
+        ul li {
+            position: relative;
+            text-indent: 0;
+        }
+        ul li::before {
+            position: absolute;
+            inset-inline-start: -2ch;
+            inset-block-start: 0;
+            inline-size: 2ch;
+            white-space: pre;
+        }
+        ol > li::marker {
+            content: counter(list-item) '. ';
+        }
+
+        p {
+            margin-block: 0 1lh;
+        }
+
+        /* Tighten paragraphs that are genuinely nested inside another
+           block (a list item, a callout, a real <details> disclosure) —
+           there the trailing 1lh reads as slack inside the container.
+
+           `details` must exclude `.heading-collapse`: every `##` section on
+           a doc page is wrapped in one of those, so an unqualified `details`
+           matched ALL body prose and silently stripped the blank line
+           between every paragraph in every section, site-wide. Only
+           author-written <details> should tighten. */
+        :is(li, details:not(.heading-collapse), blockquote, .callout) p {
+            margin-block-end: 0;
+        }
+
+        :is(ul, ol) {
+            margin-block: 0 1lh;
+            padding-inline-start: 2ch;
+        }
+
+        li > :is(ul, ol) {
+            margin-block: 0;
+            margin-left: 0;
+            padding-inline-start: 2ch;
+        }
+
+        /* Nested lists get a fresh marker gutter from their own 2ch padding. */
+        ul > li > :is(ul, ol) {
+            margin-left: 0;
+        }
+        ol > li > :is(ul, ol) {
+            margin-left: 1ch;
+        }
+        ol > li:nth-child(n + 10) > :is(ul, ol) {
+            margin-left: 2ch;
+        }
+
+        #doc-pagination {
+            display: flex;
+            flex-wrap: wrap;
+            margin-block-start: 1lh;
+
+            &:has(> .prev) {
+                justify-content: flex-start;
+            }
+
+            &:has(> .next) {
+                justify-content: flex-end;
+            }
+
+            &:has(> .prev):has(> .next) {
+                justify-content: space-between;
+            }
+        }
+    }
+}
+
+article {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    overflow-y: auto;
+
+    &:focus-within {
+        --box-border-color: var(--focus-region-border);
+    }
+}
+
+/* Removed auto-collapse at medium widths (80-120ch) — sidebars now show
+   their content unless explicitly collapsed via the toggle button */
+
+/* Intermediate widths (just above the mobile stack, up to comfortable
+   desktop): tighten the sidebar floor from 25ch to 23ch so the article
+   isn't squeezed, while still fitting most post-title label chars. The
+   tree's post-title rows (.tree-label) truncate cleanly with ellipsis, so
+   a narrower floor just shows fewer label chars — no overflow into the
+   article. Above ~110ch there's room for the roomy 25ch default again.
+   Only applies when NOT collapsed and only to the width *fallback*: if the
+   user dragged the resizer, --sidebar-width is set and their choice still
+   wins (down to the 23ch min-width floor). */
+@media (min-width: 80ch) and (max-width: 110ch) {
+    #sidebar-container:not(.collapsed) {
+        min-width: 23ch;
+        width: var(--sidebar-width, 23ch);
+        flex-basis: var(--sidebar-width, 23ch);
+    }
+}
+
+@media (max-width: 80ch) {
+    #sidebar-container {
+        max-width: 100%;
+        width: 100%;
+        flex: 1;
+        overflow-y: auto;
+    }
+
+    #sidebar-resizer {
+        display: none;
+    }
+
+    #toc-resizer {
+        display: none;
+    }
+
+    #toc-container {
+        max-width: 100%;
+        width: 100%;
+        flex: 1;
+        overflow-y: auto;
+    }
+
+    #sidebar-container.collapsed {
+        max-width: 100%;
+        width: 100%;
+    }
+
+    #sidebar-container.collapsed #category-container {
+        display: block;
+    }
+
+    #sidebar-toggle {
+        display: none;
+    }
+
+    #toc-toggle {
+        display: none;
+    }
+
+    #mobile-nav {
+        display: flex;
+    }
+
+    /* The fixed #mobile-nav at bottom: 0 overlays the last ~2lh of
+       the scroll area. Body is the scroll container on mobile but
+       its padding-bottom doesn't extend scrollHeight (well-known
+       browser quirk on body as scroll root) — so use margin-bottom
+       on the *last article child* instead. Margin extends scrollable
+       height; padding on body doesn't. 5lh = ~85px, clears the
+       nav (≈40px) + the [n]ext chip's box-shear bottom border + a
+       multi-line title wrap. */
+    #doc-pagination {
+        margin-block-end: 5lh;
+    }
+
+    #vim-statusline {
+        display: none;
+    }
+
+    #doc-article {
+        margin-bottom: 2lh;
+        /* WebTUI's box-= utility sets `isolation: isolate` which traps
+           position:fixed children (like the footnote tooltip) inside this
+           stacking context — preventing them from rendering above the
+           sidebar. Override so the tooltip can escape. */
+        isolation: auto;
+    }
+
+    .mobile-hidden {
+        display: none !important;
+    }
+
+    .next,
+    .prev {
+        text-decoration: none;
+        flex-grow: 1;
+
+        code {
+            display: none;
+        }
+    }
+}
+
+#scroll-progress {
+    position: sticky;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--accent, var(--red));
+    transform-origin: left;
+    transform: scaleX(0);
+    z-index: 50;
+    transition: transform 50ms linear;
+}
+
+p:has(> img) {
+    img {
+        object-fit: contain;
+        max-width: 100%;
+        height: auto;
+    }
+}
+
+/* <video> alongside <img>: the animated talk figures are MP4s rather than
+   GIFs, and without this they lay out at intrinsic size (1800x1050 for the
+   diffusion loop) and run past the column. Same box as an image, because
+   that is what they replaced. */
+img,
+video {
+    display: -webkit-box;
+    display: -webkit-flex;
+    display: -ms-flexbox;
+    display: flex;
+    object-fit: contain;
+    max-width: round(calc(100% - 2ch), 1ch);
+    padding: 1ch;
+    height: auto;
+}
+
+/* Cap inline figures at the prose measure. A screenshot illustrates the
+   paragraph next to it, so running it wider inverts the emphasis — on a wide
+   monitor a 2162px terminal capture filled the whole 904px article column
+   while the prose beside it stopped at 84ch (672px).
+
+   Keyed on the ELEMENT, not on a parent: MDX emits a block-level <picture> as
+   a direct child of <main>, not wrapped in a <p> or <figure>, so a
+   `p > img` style selector matches none of them.
+
+   Capping the <picture> is enough for the themed pairs — the inner <img> is
+   already `max-width: 100%` of it — but bare `![](…)` images (e.g. a GIF) have
+   no <picture>, hence both. #main-content scopes it to article content and
+   outranks the unscoped `img` rule above.
+
+   The three deliberate wide cases keep their own widths:
+     .figure-margin  — right-floated margin figure (float rule above)
+     .figure-row     — multi-figure row
+     .svgbob-figure  — full-height ASCII diagrams, shown at native size */
+#main-content
+    :is(img, picture):not(
+        .svgbob-figure,
+        .figure-margin,
+        .figure-row,
+        :is(.figure-margin, .figure-row) *
+    ) {
+    max-width: var(--prose-measure);
+    height: auto;
+}
+
+/* ── Reader view ──────────────────────────────────────────────────────
+   Per-page distraction-free mode, toggled by html[data-reader] (set by
+   the toggleReader() script in Doc.astro). Pure CSS overlay: hides the
+   surrounding chrome and centers the prose in an 80ch column while
+   keeping the article's box frame. No persistence — see the reader-view
+   spec. The .reader-toggle button is a SIBLING of .post-meta, so hiding
+   .post-meta never hides the exit affordance.
+
+   `!important`: #doc-pagination's base rule carries nested `&:has(>.prev)`
+   / `&:has(>.next)` children, and Lightning CSS's nesting flattener emits
+   that rule in a form whose effective specificity outranks a plain
+   `html[data-reader] #doc-pagination` — so the unflagged hide lost only
+   for pagination (the other group members, which have no nested :has(),
+   hid correctly). !important sidesteps the flattener quirk and matches
+   how the .recent-posts-table overrides in this file handle the same
+   issue. */
+html[data-reader] #sidebar-container,
+html[data-reader] #sidebar-resizer,
+html[data-reader] #toc-container,
+html[data-reader] #toc-resizer,
+html[data-reader] #vim-statusline,
+html[data-reader] #mobile-nav,
+html[data-reader] #doc-pagination,
+html[data-reader] #main-content aside {
+    display: none !important;
+}
+
+/* (The reader-view scrollbar override is gone — scrollbars are now
+   hover-reveal globally via theme-custom/base.css, so the permanent accent
+   bar no longer appears in any view.) */
+
+/* In reader mode hide the meta's first row (author/date/reading/tags) and
+   the GitHub/raw/share action icons, but KEEP the reader-toggle button as
+   the visible exit affordance. The button lives inside .post-meta-actions
+   (first child), so we hide that row's siblings + the action row's other
+   children rather than the whole .post-meta. */
+html[data-reader] .post-meta-row:not(.post-meta-actions),
+html[data-reader] .post-meta-actions > :not(.reader-toggle) {
+    display: none !important;
+}
+
+/* Narrow the whole article BOX, centered in the viewport. The box border,
+   its header (page title), and the content column all live inside #doc-article,
+   so narrowing the box makes everything inside line up automatically — title,
+   prose, code blocks, and tables all share the same left edge with no
+   cross-container centering math. 90ch keeps prose comfortable while fitting
+   the posts' tables without horizontal scroll; a genuinely wider table still
+   scrolls inside its own .table-scroll-wrapper (overflow-x: auto). */
+/* Column width is driven by --reader-width (set inline on #doc-article by the
+   − / + stepper in the reader control cluster, persisted to localStorage),
+   defaulting to 90ch. The stepper clamps it to roughly 56–128ch. */
+html[data-reader] #doc-article {
+    max-width: var(--reader-width, 90ch);
+    margin-inline: auto;
+}
+/* Breathing room inside the reader column so the prose isn't tight against
+   the article's edges. Inline padding on both sides + a little top room
+   under the title. The --reader-width max-width above is the text measure;
+   this padding sits outside that, widening the article box a bit. */
+html[data-reader] #main-content {
+    padding-inline: 3ch;
+    padding-block-start: 1lh;
+}
+
+/* ── Figure breakout in reader view ──────────────────────────────────────
+   Reader view narrows the article to a comfortable text measure (--reader-width),
+   which crams wide figures (side-by-side charts, big diagrams) into the prose
+   column. Let an author-tagged `.figure-row` escape that column and use the
+   free margin space on either side, centered on the viewport.
+
+   Mechanism: #doc-article is centered in the viewport (margin-inline: auto),
+   so its center IS the viewport center — `left: 50%; translateX(-50%)` on the
+   figure-row therefore centers it on the viewport regardless of the column's
+   current width. Width is capped (130ch) so it doesn't sprawl on ultrawide
+   displays, and clamped to the viewport (100vw - 6ch) with a small gutter.
+
+   Mechanism: #doc-article is centered in the viewport (margin-inline: auto),
+   so its center IS the viewport center — `left: 50%; translateX(-50%)` on the
+   figure-row therefore centers it on the viewport regardless of the column's
+   current width. Width is capped (130ch) so it doesn't sprawl on ultrawide
+   displays, and clamped to the viewport (100vw - 6ch) with a small gutter.
+
+   #main-content clips horizontally, which would chop the breakout, so in
+   reader view we switch it to visible. IMPORTANT: setting overflow-x:visible
+   on #main-content forces overflow-y to compute to visible too (CSS only
+   allows `visible` on one axis if the other is also visible), so in reader
+   view #main-content stops being the vertical scroller — #scroll-container
+   (its parent) becomes the scroller instead. The doc scripts account for this
+   by resolving the *actual* scroller at runtime (see getDocScroller() in
+   Doc.astro) rather than hardcoding #main-content, so d/u scrolling, the
+   scrollspy, the progress bar and the statusline clock keep working. */
+html[data-reader] #scroll-container #main-content {
+    overflow-x: visible;
+}
+html[data-reader] #doc-article {
+    overflow-x: visible;
+}
+html[data-reader] .figure-row {
+    width: min(130ch, 100vw - 6ch);
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+/* Drop the WebTUI box-="square" frame in reader view — it's drawn via the
+   ::before/::after decoration on #doc-article. Reader view is meant to be
+   chrome-free, so the bordered frame reads as clutter here. */
+html[data-reader] #doc-article::before,
+html[data-reader] #doc-article::after {
+    display: none !important;
+}
+
+/* Left-align the title inside the (now borderless) box header so it sits flush
+   with the column's left edge rather than centered in the header band. */
+html[data-reader] #doc-article > header {
+    display: flex;
+    justify-content: flex-start;
+}
+
+/* Action row holding the reader-toggle + GitHub/raw/share icons. Right-align
+   so the icons sit at the article's right edge (matches the prior layout where
+   .post-meta justified its rows space-between). On meta-less pages (webtui
+   docs) .post-meta-empty has only this row, so it still right-aligns the lone
+   reader button.
+
+   gap: 0.5ch (overriding the .post-meta-row default 1ch) so the spacing
+   BETWEEN the icon sub-groups (reader-toggle | .post-meta-links |
+   .share-buttons) matches the 0.5ch spacing WITHIN each group — all icons
+   end up evenly spaced regardless of which group they're in. */
+.post-meta-actions {
+    justify-content: flex-end;
+    gap: 0.5ch;
+}
+.post-meta-empty {
+    justify-content: flex-end;
+    margin-block-start: 2ch;
+}
+
+/* Reader-toggle: sized + styled to match the share buttons (see
+   ShareButtons.astro). 3ch x 1lh icon badge with a green accent, tinted
+   background, and the same translate + box-shadow "pop" on hover/focus.
+   Kill the WebTUI badge gradient + pseudo fills so the tint paints flat. */
+.reader-toggle {
+    box-sizing: border-box;
+    width: 3ch;
+    height: 1lh;
+    padding: 0;
+    align-self: center;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: var(--font-family);
+    font-size: 1em;
+    cursor: pointer;
+    border: 1px solid transparent;
+    border-radius: 0;
+    --chip-accent: var(--green);
+    --badge-color: color-mix(in srgb, var(--background0), var(--green) 18%);
+    --badge-text: var(--green);
+    background-image: none;
+    background-color: var(--badge-color);
+    color: var(--badge-text);
+    transition:
+        color 0.1s linear,
+        background-color 0.1s linear,
+        border-color 0.1s linear,
+        transform 0.1s ease-out,
+        box-shadow 0.1s ease-out;
+
+    &::before,
+    &::after {
+        background-color: transparent;
+    }
+
+    &:hover,
+    &:focus-visible {
+        --badge-color: color-mix(in srgb, var(--background0), var(--green) 30%);
+        color: var(--green);
+        border-color: var(--green);
+        transform: translate(-1px, -1px);
+        box-shadow: 2px 2px 0 0 var(--chip-accent);
+    }
+    &:active {
+        transform: translate(0, 0);
+        box-shadow: 1px 1px 0 0 var(--chip-accent);
+    }
+}
+
+/* Reader control cluster: width toggles + exit. Hidden outside reader view;
+   in reader view it's a fixed cluster pinned to the article's top-right
+   corner (replacing the in-flow .reader-toggle, which we hide). Fixed (not
+   absolute) so it stays put while the column scrolls. */
+#reader-controls {
+    display: none;
+}
+html[data-reader] .reader-toggle {
+    display: none;
+}
+html[data-reader] #reader-controls {
+    display: inline-flex;
+    gap: 0.25ch;
+    position: fixed;
+    top: 1lh;
+    right: 1.5ch;
+    z-index: 6;
+}
+
+/* Each control button: same icon-badge sizing + hover-pop as the action
+   icons, neutral accent. The active width variant gets a filled accent. */
+.reader-ctrl {
+    box-sizing: border-box;
+    width: 2.5ch;
+    height: 1lh;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-family);
+    font-size: 0.9em;
+    cursor: pointer;
+    border: 1px solid transparent;
+    border-radius: 0;
+    /* Plain by default — no fill. Only the ACTIVE width variant gets the
+       green fill (rule below); inactive controls read as quiet icons. */
+    background-color: transparent;
+    color: var(--foreground2);
+    --chip-accent: var(--green);
+    transition:
+        color 0.1s linear,
+        background-color 0.1s linear,
+        border-color 0.1s linear,
+        transform 0.1s ease-out,
+        box-shadow 0.1s ease-out;
+
+    &:hover,
+    &:focus-visible {
+        color: var(--green);
+        border-color: var(--green);
+        transform: translate(-1px, -1px);
+        box-shadow: 2px 2px 0 0 var(--chip-accent);
+    }
+    &:active {
+        transform: translate(0, 0);
+        box-shadow: 1px 1px 0 0 var(--chip-accent);
+    }
+}
+
+/* Width stepper at a range end: dimmed + non-interactive (the JS sets
+   [disabled] when --reader-width hits its min/max). */
+.reader-width[disabled] {
+    opacity: 0.3;
+    pointer-events: none;
+    cursor: default;
+}
+
+/* Exit button leans red on hover to signal "close". */
+.reader-exit {
+    --chip-accent: var(--red);
+    &:hover,
+    &:focus-visible {
+        color: var(--red);
+        border-color: var(--red);
+    }
+}

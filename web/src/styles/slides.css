@@ -1,0 +1,2817 @@
+/* Slides — minimal homemade presentation framework, no reveal.js.
+   Scoped via [is-~='presentation'] so it never affects the rest of the
+   site. Layout is one full-viewport slide at a time, with the current
+   slide selected by CSS attr [data-current]. */
+
+/* Lock the entire page down on slide-deck routes. Without these, iOS
+   mobile chains touch-scroll out of the slide-inner (despite its
+   `overscroll-behavior: contain`) all the way up to the document
+   scroll context — which manifests as the URL bar / address bar
+   pulling in and out and the whole page jiggling. The deck is
+   `position: fixed; inset: 0`, so html/body have no content to scroll
+   anyway; making that explicit prevents iOS from treating them as
+   eligible scroll targets.
+
+   `:has()` here scopes the lock to pages that actually contain the
+   deck (any page rendered through SlideLayout) — non-deck routes
+   keep the normal body-scroll behavior.
+
+   `@media (not print)` is essential — without it, the height/overflow
+   clamp + position:fixed cuts every PDF to a single page. Print mode
+   has its own layout (.slides-print-mode below) that needs html + body
+   to be free-flowing so each slide gets its own `@page`. */
+@media not print {
+    html:has(main[is-~='presentation']),
+    html:has(main[is-~='presentation']) body {
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100vh;
+        max-height: 100dvh;
+        overflow: hidden;
+        overscroll-behavior: none;
+        /* iOS rubber-band / pull-to-refresh comes from the document
+           scroll context; pinning the body to the viewport stops it
+           from being a scroll target at all. */
+        position: fixed;
+        inset: 0;
+        width: 100%;
+    }
+}
+
+[is-~='presentation'] {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    /* dvh, not vh — on iOS Safari `100vh` is the layout viewport
+       (URL bar fully retracted), so the deck root spills behind the
+       URL bar and the slide-inner's bottom content lands off-screen.
+       `100dvh` tracks the visible viewport and resizes as the URL
+       bar shows/hides. Fallback to vh for browsers without dvh. */
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background-color: var(--background0);
+    color: var(--foreground1);
+    z-index: 1;
+    /* Allow native horizontal pans for wide content and vertical scrolling
+       inside slides. JS advances the deck only when a gesture did not start
+       in a horizontally scrollable region. */
+    touch-action: pan-x pan-y pinch-zoom;
+    /* Prevent iOS rubber-band / pull-to-refresh bouncing the whole deck
+       when a swipe overshoots a slide-inner scroll boundary. */
+    overscroll-behavior: contain;
+}
+
+[is-~='slides'] {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+[is-~='slide'] {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    contain: paint;
+    pointer-events: none;
+    transform: translateX(2ch);
+    transition:
+        opacity 200ms ease-out,
+        transform 200ms ease-out,
+        visibility 0s 200ms;
+
+    &[data-current] {
+        opacity: 1;
+        visibility: visible;
+        contain: none;
+        pointer-events: auto;
+        transform: translateX(0);
+        transition:
+            opacity 200ms ease-out,
+            transform 200ms ease-out,
+            visibility 0s 0s;
+    }
+
+    /* The slide-inner is the actual content box. It fills the slide in
+       deck mode; in overview it becomes a scaled fixed-size canvas. */
+    .slide-inner {
+        position: absolute;
+        /* Reserve the bottom 1lh of the viewport for the fixed status
+           bar so figures, captions, and tables can't slide under it. */
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 1lh;
+        display: flex;
+        flex-direction: column;
+        /* Anchor content to the top — `safe center` falls back to
+           flex-start when content would overflow, preventing the top
+           half from being clipped off-screen at large zooms. */
+        justify-content: safe center;
+        padding: 1lh 4ch;
+        overflow: auto;
+        /* Preserve native horizontal scroll for code, tables, and diagrams;
+           vertical scrolling and pinch-zoom remain browser-managed too. */
+        touch-action: pan-x pan-y pinch-zoom;
+        /* Stop momentum scroll at the slide-inner boundary so it
+           doesn't propagate up to the (otherwise unscrollable) deck
+           and trigger iOS rubber-band frames. */
+        overscroll-behavior: contain;
+        /* Smooth iOS momentum scrolling inside long slides. */
+        -webkit-overflow-scrolling: touch;
+        /* Responsive type scale: hard min so it stays readable on phones,
+           viewport-relative middle so it grows with the canvas, hard max
+           so it doesn't get cartoonish on 4K displays. Tuned down (~0.75x
+           of the old scale) so content — especially figure-heavy slides —
+           fits the viewport by default instead of the body type crowding
+           the charts into a thin band. */
+        font-size: clamp(1rem, 1.5vw + 0.45rem, 1.7rem);
+        line-height: 1.5;
+    }
+    /* Tablet (≤ 1024px): slightly smaller type, tighter padding. */
+    @media (max-width: 1024px) {
+        .slide-inner {
+            font-size: 1.05rem;
+            padding: 1lh 3ch;
+        }
+    }
+
+    /* Mobile (≤ 768px): tighter padding, top-anchor content. Codeblocks
+       keep their normal `white-space: pre` + horizontal scroll behavior;
+       no forced soft-wrap (which clobbers indentation and breaks lines
+       that would fit fine with a small horizontal scroll). */
+    @media (max-width: 768px) {
+        .slide-inner {
+            font-size: 1.1rem;
+            /* Bottom padding clears the fixed statusbar (≈1lh) plus
+               a small cushion so the last line doesn't visually kiss
+               the bar's top edge. 2.5lh is enough now that the deck
+               root uses 100dvh — was 4lh when 100vh was spilling
+               content behind the iOS URL bar. */
+            padding: 1lh 2ch 2.5lh 2ch;
+            justify-content: flex-start;
+        }
+    }
+    /* <Slide size="sm"> — shrinks slide-inner font ~15% for dense
+       slides (big table + figure pairs) that don't fit at the default
+       size. Applied via data-size="sm" attribute on the <section>. */
+    &[data-size='sm'] .slide-inner {
+        font-size: clamp(0.86rem, 1.25vw + 0.38rem, 1.45rem);
+    }
+    @media (max-width: 1024px) {
+        &[data-size='sm'] .slide-inner {
+            font-size: 0.92rem;
+        }
+    }
+    @media (max-width: 768px) {
+        &[data-size='sm'] .slide-inner {
+            font-size: 0.9rem;
+        }
+    }
+
+    h1,
+    h2,
+    h3 {
+        margin-block: 0;
+    }
+    /* If the heading is the first thing in the slide, kill its top
+       margin so the content doesn't get pushed off the top in
+       safe-center layout. Give it a half-line gap below so it
+       doesn't visually fuse with the first paragraph/list/figure. */
+    .slide-inner > :is(h1, h2, h3):first-child {
+        margin-block-start: 0;
+        margin-block-end: 0.5lh;
+    }
+    /* Heads are only slightly bigger than body — keeps proportions
+       balanced and avoids "billboard title, mouse-print body" effect.
+       Colors: remap the heading vars to the body foreground instead of the
+       blue/orange/green palette — the tint carries no meaning here and the
+       blue reads faint at projection distance. (The variable is global, but
+       `[is-~='slide']` only matches the deck, so the site-wide h2 is
+       untouched.) */
+    --h1: var(--foreground0);
+    --h2: var(--foreground0);
+    --h3: var(--foreground0);
+    h1 {
+        font-size: 1.4em;
+    }
+    h2 {
+        font-size: 1.25em;
+    }
+    h3 {
+        font-size: 1.1em;
+    }
+    p,
+    li,
+    blockquote,
+    ul,
+    ol,
+    dl,
+    dd,
+    dt {
+        line-height: 1.4;
+        /* Force inheritance — WebTUI's base list styles set their own
+           font-size which would otherwise drop bullets to root size. */
+        font-size: inherit;
+    }
+    li {
+        /* Zero by default so nested bullets pack tight; the only vertical
+           list spacing is the group-break on loose items (li:has(> p)). */
+        margin-block: 0;
+    }
+    /* "Loose" list items — ones authored with a blank line before them in
+       markdown, which GFM renders with a <p> wrapper. These mark the start
+       of a new thought/group, so restore a full-line break above them
+       (e.g. the gap before "Tension between:"). :first-child guard so the
+       list's very first item doesn't get a leading gap. */
+    li:has(> p) {
+        margin-block-start: 1lh;
+    }
+    li:first-child:has(> p) {
+        margin-block-start: 0;
+    }
+    /* Loose <li> wraps its text in <p>; kill that <p>'s own margins so the
+       only vertical spacing is the <li>'s, not doubled up. */
+    li > p {
+        margin-block: 0;
+    }
+    /* A top-level list that follows a lead paragraph needs breathing room
+       above it, or the bullets fuse to the sentence. Adjacent-sibling form
+       (p + list) so it only fires after a paragraph — a list right after a
+       heading already gets its gap from the heading's margin-block-end, and
+       a list opening a slide gets none. 0.5lh matches the heading rhythm so
+       the lead + its bullets read as one group. */
+    .slide-inner > p + :is(ul, ol) {
+        margin-block-start: 0.5lh;
+    }
+    /* Prevent orphan punctuation after inline code chips: `PBS` + `)` must
+       not break apart. Mark each code span as non-breakable with its
+       trailing punct so `)`/`,` never leads a line. */
+    .nowrap {
+        white-space: nowrap;
+    }
+    p,
+    li {
+        orphans: 2;
+        widows: 2;
+    }
+    table,
+    th,
+    td {
+        font-size: inherit;
+    }
+    /* On slides, a table should span only the width its content needs,
+       not the whole slide — a 3-column status table stretched to full
+       width leaves acres of empty cell. `width: max-content` shrinks the
+       table to its natural column widths; `max-width: 100%` is the
+       projector guard (if the content really is that wide, fall back to
+       auto layout and wrap inside cells rather than overflow the slide).
+       Per-slide overrides that pin `ch` column widths + `table-layout:
+       fixed` still win where an author wants exact control. */
+    table {
+        width: max-content;
+        max-width: 100%;
+        table-layout: auto;
+    }
+    table:not([data-table-style='terminal']):not(:has(.line-code)) {
+        border-collapse: collapse;
+    }
+    table:not([data-table-style='terminal']):not(:has(.line-code)) :is(th, td) {
+        border: 1px solid var(--foreground3);
+    }
+    th,
+    td {
+        white-space: normal;
+        /* Break only at word boundaries; don't slice through letters
+           mid-word ("Architectu" / "re"). `normal` keeps the browser's
+           default word-wrap; only force a break (anywhere/break-word)
+           if a single token is wider than the column. */
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        hyphens: none;
+        /* Body cells: top-anchor so multi-line content (long Value
+           cells) stays aligned with the row label. Header cells get
+           middle alignment below so they look anchored to the row,
+           not floating above it. */
+        vertical-align: top;
+        /* Extra vertical breathing room — default cells render at ~0
+           top/bottom padding which makes dense spec tables feel cramped
+           on slides. 0.3lh top + bottom adds ~half a line of air. */
+        padding-block: 0.3lh;
+    }
+    th {
+        vertical-align: middle;
+    }
+    /* Two-column tables (the common Spec/Value pattern): give the value
+       column ~3× the label column so the long cell wraps less. */
+    table:has(tr > td:nth-child(2):last-child) {
+        th:first-child,
+        td:first-child {
+            width: 22%;
+        }
+    }
+    /* Mobile: drop the fixed ratio (which forced 'Architecture' to
+       wrap mid-word and bleed into the Value column at 22%) and let
+       the browser size to content. table-layout: auto is the default
+       for HTML tables — overriding our 'fixed' rule above. */
+    @media (max-width: 768px) {
+        table {
+            table-layout: auto;
+        }
+        table:has(tr > td:nth-child(2):last-child) {
+            th:first-child,
+            td:first-child {
+                width: auto;
+                white-space: nowrap;
+            }
+        }
+    }
+    /* Compact table utility — for slides where a figure + table share
+       vertical space. Keeps the default table's padded, roomy look
+       (matching a plain slide table) but shaves a little: full font
+       size, and cell padding of 0.2lh (vs the default 0.3lh) so the
+       rows stay open and legible instead of cramped. Previously this
+       zeroed the padding and shrank the font, which read as too tight;
+       the small padding trim alone is enough to reclaim vertical space
+       next to a figure without the cramped look. */
+    .tight-table table,
+    table.tight-table {
+        th,
+        td {
+            padding-block: 0.2lh !important;
+            line-height: 1.5;
+        }
+    }
+    pre {
+        font-size: 1em;
+    }
+    /* Inline <code> renders ~8% smaller so the chip's x-height matches
+       the surrounding prose. Iosevka's metrics give it a slightly
+       larger advance + cap-height than the body font at the same
+       computed size, which makes 1em inline-code chips visibly
+       taller than the line they sit in. */
+    code {
+        font-size: 1em;
+    }
+    /* Inline-code differentiation on slides. The global chip
+       (`--code-bg: surface1`, `--code-fg: text`) is nearly invisible on
+       the dark deck: the fill barely separates from `--base` and the text
+       is the same color as prose, so `import`, `stat()`, `rsync` read as
+       faintly-boxed body text (projector-hostile). Give the inline chip a
+       real cue: the theme's own violet, distinct from the blue link/heading
+       color, the pink accent, and the diagram greens.
+
+       Earlier this used the theme's `--purple` at full strength with a
+       tinted fill, a 1px border and a 3px radius. That reads as a fourth
+       accent competing with the blue headings, the pink, and the diagram
+       greens, and the rounded chip is the only rounded thing in a deck
+       whose codeblocks, tables and callouts are all square.
+
+       Match the site instead: a flat tint of the page's own surface, no
+       border, no radius, prose color kept. Legibility on a projector comes
+       from the fill being a real step off the background rather than from
+       hue. Scoped to inline code only — `pre.astro-code > code` (the shiki
+       codeblock body) keeps its theme. */
+    :is(p, li, td, h1, h2, h3, h4, figcaption)
+        code:not(pre code):not(pre code *) {
+        /* Derive the chip from whatever it sits in rather than hardcoding
+           a grey. --callout-color is already set per callout variant
+           (red for warning, orange for important, green for tip, ...) and
+           inherits, so a chip inside one picks up that hue for free;
+           outside a callout the chain falls through to --foreground0 and
+           the chip is a neutral tint of the page's own text colour. That
+           makes it self-correcting on light and dark themes -- the tint is
+           always a step off the surface it is on, never a fixed grey that
+           happens to work on one background.
+
+           Relative-colour syntax does the work: same h and c as the
+           source, alpha for the fill, and a lightness nudge for the text
+           so it stays legible on the tint rather than matching it. */
+        --chip: var(--callout-color, var(--foreground0));
+        /* --chip-l is the text lightness, overridden per theme below.
+           Relative-colour `l` is a number in 0..1 here, but min()/max()
+           against it resolved unreliably, so the themes set an explicit
+           value instead of clamping. */
+        color: oklch(from var(--chip) var(--chip-l, 0.42) c h);
+        /* The FILL has to be tinted toward the opposite end from the page,
+           not toward the chip's own lightness. On dark that was
+           --foreground0 at l=0.321 over a page at l=0.226: composited at
+           10% it separated by 0.0095, against light's 0.043 -- 4.5x
+           weaker, which is why the chip vanished. --chip-fill-l pushes
+           the tint away from the surface per theme. */
+        background-color: oklch(
+            from var(--chip) var(--chip-fill-l, l) c h / var(--chip-fill-a, 0.1)
+        );
+        border: none;
+        border-radius: 0;
+        padding-block: 0.02em;
+        padding-inline: 0.3em;
+    }
+}
+/* Dark themes invert it: the chip text has to be LIGHTER than the tint,
+   not darker. Scoped on :root (where the theme attribute actually lives)
+   and outside the deck block so it is not fighting specificity. */
+:root[data-webtui-theme='custom-dark'],
+:root[data-webtui-theme='catppuccin'],
+:root[data-webtui-theme='nvim-dark'] {
+    --chip-l: 0.84;
+    /* Tint UP, away from the dark page, at a slightly higher alpha.
+       0.12 of l=0.84 over l=0.226 lands at 0.300, a +0.074 separation --
+       visible without becoming a block of colour. */
+    --chip-fill-l: 0.84;
+    --chip-fill-a: 0.12;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-webtui-theme]) {
+        --chip-l: 0.84;
+        --chip-fill-l: 0.84;
+        --chip-fill-a: 0.12;
+    }
+}
+[is-~='presentation'] {
+    /* Display math. KaTeX centres `.katex-display` itself, but the deck's
+       own `p { text-align: ... }` and the slide's flex column can override
+       it, and katex's 1em block margin collapses against adjacent prose so
+       the fraction bar ends up nearly touching the line below. Restate both
+       explicitly, and give it a real line of air on each side. */
+    .katex-display {
+        display: block;
+        text-align: center;
+        margin-block: 1lh;
+        /* No overflow-x:auto here. It forces overflow-y to compute to
+           `auto` as well -- the two axes cannot disagree -- which turns
+           the box into a scroll container that slices a \frac's
+           numerator and denominator off at the edges. A display equation
+           on a slide should shrink to fit rather than scroll, so leave
+           overflow visible and cap the width instead. */
+        padding-block: 0.3lh;
+        max-width: 100%;
+        /* global.css sets overflow-x: auto on .katex-display for narrow
+           article viewports. On a slide that makes the box a scroll
+           container, and since the two axes cannot disagree, overflow-y
+           becomes `auto` too and clips the numerator and denominator of
+           a \frac. Slides are fixed-size: shrink to fit, do not scroll. */
+        overflow: visible !important;
+    }
+    .katex-display > .katex {
+        display: inline-block;
+        text-align: initial;
+    }
+    /* Inline math keeps the prose baseline -- no padding, no centring. */
+    :not(.katex-display) > .katex {
+        padding-inline: 0.1em;
+    }
+
+    /* Codeblocks on slides must never overflow past the slide right
+       edge — long shell commands (qsub lines, ezpz launch with
+       many args) extend past the natural slide width if shiki's
+       inner <code> is wider than its parent <pre>. Pin max-width to
+       100% + overflow-x: auto so long lines scroll inside the slide
+       instead of bleeding off the right edge invisibly.
+       NB: do NOT force `display: inline-block` on the inner <code>
+       here — it exposes a bg-color gap between shiki's line-number
+       gutter and the code body. The default `display: block` (with
+       its natural width) scrolls correctly under the pre's overflow.
+       NB2: flex-shrink: 0 + overflow-y: visible are required because
+       the slide-inner is a flex column — without flex-shrink: 0 the
+       <pre> gets squeezed below its content height when viewport is
+       short, and overflow-y defaults to auto once overflow-x is set,
+       which then clips the squeezed content invisibly. */
+    pre {
+        max-width: 100%;
+        overflow-x: auto;
+        overflow-y: visible;
+        flex-shrink: 0;
+    }
+    /* Scoot codeblocks left ~2ch so the line-number gutter sits
+       flush against the slide-inner's left padding edge instead of
+       starting indented past it. Visually anchors the code block to
+       the same vertical guideline as the surrounding body text. */
+    pre.astro-code {
+        /* Flush-left with the body text (no -2ch scoot, now that line
+           numbers are gone), and a small horizontal pad so code doesn't
+           kiss the tinted-background edge. */
+        margin-inline-start: 0ch;
+        /* Symmetric, so the code sits inside the ::before border rather than
+           against it, and the first line clears the badge straddling the top
+           edge. Was 0 while slides had neither border nor badge. */
+        padding-block: 0.4lh;
+        padding-inline: 1ch;
+        /* Headroom for the badge, which straddles the top edge and would
+           otherwise collide with whatever precedes the block. Doc pages use
+           1.1lh; slides are a fixed-height surface, so this is the smallest
+           gap that clears the glyph. */
+        margin-block: 0.9lh 0.5lh;
+    }
+    /* Both pseudo-elements now render, matching doc pages: ::after is the
+       language badge, ::before is the language-tinted border that bounds the
+       block (global.css draws it as an inset 1px box coloured from
+       --lang-badge, since the block itself carries no fill).
+
+       The badge doubles as the copy affordance: SlideLayout mounts
+       CodeCopyButtons, which puts a real button over it, and global.css
+       cross-fades the label to a copy glyph on hover. */
+    /* Omit line numbers on slides — they add gutter clutter and the
+       counter's tinted-background gutter never lines up cleanly with the
+       pre's padding-block, leaving an uneven band above/below the numbers.
+       On a slide you don't reference "line 4" anyway; the code reads
+       cleaner flush-left. (Doc pages keep their line numbers.) */
+    pre.astro-code span.line::before {
+        content: none;
+        counter-increment: none;
+        margin-right: 0;
+        padding-right: 0;
+        min-width: 0;
+    }
+    /* Inter-row whitespace fix — applies at ALL widths. Shiki emits a
+       literal `\n` text node between each inline-block <span class="line">
+       child; with the slide's large line-height inherited, every `\n`
+       renders its own full empty line-box, showing up as a visible
+       zebra-striped gap between code rows (worst on desktop where the
+       font — and thus the stray line-box — is largest). Making <code> a
+       flex column collapses whitespace text nodes between flex items, and
+       block-level <span class="line"> items drop the baseline half-leading
+       so line-height: 1.35 on the parent is the sole inter-line control.
+       This is the same approach the global stylesheet uses on mobile, just
+       not viewport-gated — the gap is not a mobile-only artifact. */
+    pre.astro-code > code {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.35;
+    }
+    pre.astro-code span.line {
+        display: block;
+        line-height: 1.35;
+        /* An EMPTY .line has no content box, so line-height alone gives it
+           zero height and a deliberate blank line in a snippet collapses --
+           the import ran straight into the `with` it was separated from.
+           min-height keeps the gap the author wrote. */
+        min-height: 1.35em;
+    }
+    /* Mobile: drop the negative offset (otherwise the codeblock can
+       extend `100% + 2ch` past the right edge, since max-width is
+       relative to the parent's content box, not the offset block).
+       Also tighten the top + bottom margin — the default 0.5lh per
+       side adds up to a visible empty band on mobile where the flex
+       column layout can't margin-collapse. */
+    @media (max-width: 768px) {
+        pre.astro-code {
+            margin-inline-start: 0;
+            margin-block: 0.25lh;
+        }
+        /* Mobile codeblock sizing inside slides. The global rule
+           sets font-size: 1.05em on BOTH .astro-code and its inner
+           <code>, which compounds (1.05em × 1.05em ≈ 1.10em of
+           slide-inner ≈ 19px on a phone — too chunky). Set the
+           size on the outer .astro-code only and reset the inner
+           <code> to 1em so nothing compounds. */
+        pre.astro-code {
+            font-size: 0.92em;
+            line-height: 1.35;
+        }
+        pre.astro-code > code {
+            font-size: 1em;
+        }
+    }
+    p code {
+        padding-block: 0.05em;
+        padding-inline: 0.2em;
+    }
+    /* Inline <code> chips inside list items render as inline-block by
+       WebTUI base — which interacts badly with the negative `text-indent`
+       hanging-indent trick on <li>, causing the chip to slide past
+       surrounding parens. Force plain inline so it flows with text. */
+    li code {
+        display: inline;
+    }
+
+    /* Images default to fitting their slide; inline `style` can override.
+       <video> is in here because the animated figures are MP4s, not GIFs:
+       without it they render at intrinsic size (1800x1050 for the diffusion
+       loop) and blow past the slide. */
+    img,
+    svg,
+    video {
+        max-width: 100%;
+        height: auto;
+        display: block;
+    }
+
+    /* Figure-in-slide layout: explicit <figure>...<img>...</figure>
+       blocks (used for the loss / eval / lr-finder slides) claim
+       whatever vertical space is left after the heading + figcaption
+       render, via flex: 1 + min-height: 0. `object-fit: contain` keeps
+       aspect ratio while filling.
+
+       Scoped to `.slide-inner > figure` so we only catch *top-level*
+       figures the slide author wrote — not mermaid's wrapper figure
+       (`.mermaid`), not figures inside grid wrappers, not nested
+       containers. That avoids siblings (codeblocks, prose) getting
+       squished by a mermaid svg that erroneously claimed flex: 1.
+
+       Don't set inline `style="width:100%"` on slide figure images —
+       it overrides this flex sizing. */
+    .slide-inner > figure {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        /* Anchor the image + caption stack to the top of the figure
+           box so the caption sits directly under the image. Without
+           this, the figure inherits `safe center` from the
+           slide-inner and on portrait mobile (where the image is
+           width-bound and short) the whole image+caption pair floats
+           in the middle of the slide with a big empty band above. */
+        justify-content: flex-start;
+        min-height: 0;
+        flex: 1;
+        margin-block: 0.5lh;
+        /* Half-line breathing room between the image and the
+           figcaption — without this the caption text kisses the
+           bottom edge of the chart at narrow viewports. */
+        gap: 0.5lh;
+    }
+    /* Caption never tries to grow; sits flush below whichever image
+       child precedes it. Smaller than body text — a caption is secondary
+       to the figure, and shrinking it reclaims vertical room for the
+       chart. */
+    .slide-inner > figure > figcaption {
+        flex: none;
+        margin-block: 0;
+        font-size: 0.8em;
+    }
+    /* <picture> is a layout-transparent wrapper for responsive <source>
+       swapping — collapse it so the child <img> participates in the
+       figure's flex column directly (otherwise the picture box has no
+       flex sizing and the inner img falls back to intrinsic aspect,
+       producing the ~800px-tall overflows we saw on the eval slides). */
+    .slide-inner > figure > picture {
+        display: contents;
+    }
+    .slide-inner > figure > img,
+    .slide-inner > figure > svg,
+    .slide-inner > figure > picture > img {
+        flex: 1;
+        min-height: 0;
+        max-width: 100%;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+    }
+    /* Short-but-wide viewports (laptops in landscape with the browser
+       sized down, ~< 700px tall but still wide enough for the figure
+       aspect to be height-bound). object-fit: contain shrinks the
+       figure to fit the limiting axis (height) and leaves huge
+       horizontal margins. Switch to width-priority so the figure fills
+       the slide horizontally; slide-inner has overflow: auto so any
+       small vertical spill is recoverable via scroll. */
+    @media (max-aspect-ratio: 2/1) and (max-height: 700px) {
+        .slide-inner > figure > img,
+        .slide-inner > figure > svg,
+        .slide-inner > figure > picture > img {
+            width: 100%;
+            height: auto;
+            flex: none;
+            object-fit: initial;
+        }
+    }
+    @media (min-aspect-ratio: 2/1) {
+        .slide-inner > figure > img,
+        .slide-inner > figure > svg,
+        .slide-inner > figure > picture > img {
+            width: 100%;
+            height: auto;
+            flex: none;
+            object-fit: initial;
+        }
+    }
+    /* Multi-panel eval figure: a 2x2 grid of per-task SVGs plus a
+       full-width legend row beneath. Replaces the older single-SVG
+       2x2 figure so each panel scales to its grid cell and the CSS
+       layout switches to a single column on narrow screens — no
+       second matplotlib render needed. Override the generic
+       `.slide-inner > figure > img` rule above (which would otherwise
+       stretch each panel to flex: 1 / object-fit: contain and
+       collapse them all to identical heights). */
+    .slide-inner > figure.eval-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        /* Row 1: legend banner. Rows 2-3: 2x2 panels. Row 4: caption. */
+        grid-template-rows: auto 1fr 1fr auto;
+        column-gap: 1ch;
+        row-gap: 0.25lh;
+        align-content: stretch;
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+        /* Override the generic figure margin so the grid hugs the
+           heading + caption tightly. */
+        margin-block: 0.5lh;
+    }
+    .slide-inner > figure.eval-grid > .eval-panel {
+        /* Each panel claims its own grid cell; min-height: 0 lets
+           the cell shrink so the row tracks distribute height. */
+        flex: none;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+    }
+    /* <picture>-wrapped panels (used for the desktop/mobile srcset
+       swap). The picture wrapper IS the grid cell (do NOT use
+       `display: contents` here — grid placement on a display-contents
+       box is ignored, which silently collapses the placement and
+       drops the panel into auto-flow at row 1). Make the picture a
+       sized block, then have its inner <img> fill it. */
+    .slide-inner > figure.eval-grid > picture.eval-panel {
+        display: block;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+    .slide-inner > figure.eval-grid > picture.eval-panel > img {
+        flex: none;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+    }
+    /* Pin each panel to an explicit grid cell. Without this, the four
+       panels auto-flow starting from row 1 — and the legend's
+       explicit `grid-row: 1` doesn't reserve that row from auto-flow,
+       so the first two panels (HellaSwag, ARC-Easy) end up stacked
+       *under* the legend and collapse to zero height. Anchoring each
+       panel to the right row + column avoids the overlap. */
+    .slide-inner > figure.eval-grid > .eval-panel:nth-of-type(1) {
+        grid-row: 2;
+        grid-column: 1;
+    }
+    .slide-inner > figure.eval-grid > .eval-panel:nth-of-type(2) {
+        grid-row: 2;
+        grid-column: 2;
+    }
+    .slide-inner > figure.eval-grid > .eval-panel:nth-of-type(3) {
+        grid-row: 3;
+        grid-column: 1;
+    }
+    .slide-inner > figure.eval-grid > .eval-panel:nth-of-type(4) {
+        grid-row: 3;
+        grid-column: 2;
+    }
+    @media (max-width: 768px) {
+        /* On mobile (single column) each panel takes its own row 2-5. */
+        .slide-inner > figure.eval-grid > .eval-panel:nth-of-type(1) {
+            grid-row: 2;
+            grid-column: 1;
+        }
+        .slide-inner > figure.eval-grid > .eval-panel:nth-of-type(2) {
+            grid-row: 3;
+            grid-column: 1;
+        }
+        .slide-inner > figure.eval-grid > .eval-panel:nth-of-type(3) {
+            grid-row: 4;
+            grid-column: 1;
+        }
+        .slide-inner > figure.eval-grid > .eval-panel:nth-of-type(4) {
+            grid-row: 5;
+            grid-column: 1;
+        }
+    }
+    .slide-inner > figure.eval-grid > .eval-legend {
+        /* Explicit row 1, full width — pin above the panels. */
+        grid-row: 1;
+        grid-column: 1 / -1;
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        max-height: 1.5lh;
+        flex: none;
+        object-fit: contain;
+        justify-self: center;
+    }
+    .slide-inner > figure.eval-grid > figcaption {
+        grid-column: 1 / -1;
+    }
+    /* Narrow viewports (phones in portrait): collapse to one column.
+       `1fr` (not auto) on each panel row so the four panels distribute
+       the remaining slide height between them — otherwise each row
+       sizes to the SVG's intrinsic 4:3 box and leaves huge whitespace
+       below the figure. Each panel still scales with object-fit:contain
+       so the chart axes stay readable. */
+    @media (max-width: 768px) {
+        .slide-inner > figure.eval-grid {
+            grid-template-columns: 1fr;
+            grid-template-rows: auto repeat(4, 1fr) auto;
+        }
+    }
+
+    /* Click-to-zoom signal */
+    img {
+        cursor: zoom-in;
+        transition: filter 100ms linear;
+    }
+    img:hover {
+        filter: brightness(1.05);
+    }
+
+    /* Title-slide logo: pinned to the bottom-right corner of the slide
+       just above the status bar (1lh tall). Use class on an inline
+       <img class="title-slide-logo"> inside the title slide. */
+    .title-slide-logo {
+        position: absolute;
+        /* Flush against the slide-inner's bottom edge — the slide-inner
+           itself already sits 1lh above the status bar, so the logo
+           lands just above the bar with no extra gap. */
+        bottom: 0;
+        right: 1ch;
+        height: 1lh;
+        width: auto;
+    }
+
+    /* Team-member chips for the 👥 Team Leads slide. */
+    .team-row {
+        display: flex;
+        gap: 2ch;
+        flex-wrap: wrap;
+        margin-block: 0.5lh 1lh;
+        margin-inline: auto;
+        justify-content: center;
+        text-align: center;
+    }
+    .team-col {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5lh;
+        margin-block-start: 0.25lh;
+    }
+    .team-member {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.25lh;
+        font-size: 0.65em;
+        line-height: 1.1;
+        min-width: 6ch;
+    }
+    .team-member img {
+        width: 3lh;
+        height: 3lh;
+        object-fit: cover;
+        border-radius: 0%;
+        border: 1px solid var(--background2);
+        cursor: zoom-in;
+    }
+    .team-member-me img {
+        border-color: #ff1a8f;
+        box-shadow: 0 0 0 2px oklch(from #ff1a8f l c h / 0.2);
+    }
+    .team-member-me span {
+        color: #ff1a8f;
+        font-weight: 700;
+    }
+
+    /* Body-link hover treatment (same as docs).
+       Doc.css's rule is scoped to #main-content, so we re-add it here
+       for slide links. */
+    a:not(.heading-anchor) {
+        background-color: transparent;
+        padding-inline: 0.25ch;
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+        transition:
+            background-color 0.15s ease-out,
+            color 0.15s ease-out;
+    }
+    a:not(.heading-anchor):hover,
+    a:not(.heading-anchor):focus-visible {
+        background-color: var(--accent, var(--blue));
+        color: var(--background0);
+        text-decoration: none;
+    }
+    a:not(.heading-anchor):hover {
+        background-color: oklch(from var(--accent, var(--blue)) l c h / 0.1);
+        color: var(--accent, var(--url));
+        text-decoration: wavy underline;
+        text-decoration-color: var(--accent, var(--blue));
+        text-underline-offset: 0.12lh;
+    }
+
+    /* Inline `code` inside a link: cue link-ness at rest, defer to parent's
+       accent flash on hover (otherwise the inner code chip's gray bg fights
+       with the outer accent). */
+    a:not(.heading-anchor) > code {
+        color: var(--url, var(--accent));
+        background-color: oklch(
+            from var(--url, var(--accent)) calc(l * var(--oklch-scale, 0.85)) c
+                h / 0.12
+        );
+        text-decoration: underline dotted;
+        text-decoration-color: oklch(
+            from var(--url, var(--accent)) l c h / 0.6
+        );
+        text-underline-offset: 0.15lh;
+        transition:
+            background-color 0.15s ease-out,
+            color 0.15s ease-out;
+    }
+    a:not(.heading-anchor):hover > code,
+    a:not(.heading-anchor):focus-visible > code {
+        background-color: transparent;
+        color: inherit;
+        text-decoration: wavy underline;
+        text-decoration-color: var(--accent, var(--blue));
+    }
+
+    /* Lists: vim/markdown-style "- " for ul, "N. " for ol. The Doc.css
+       cascade was painting both a "•" marker AND the literal "- " from
+       the source text. Fix by drawing our own "- " via ::marker and
+       killing list-style. */
+    ul {
+        /* Zero outer margin: inter-item and new-group spacing is handled
+           on <li> (tight by default, 1lh break on loose items). Keeps the
+           list snug against a preceding heading/paragraph. */
+        margin-block: 0;
+        list-style: none;
+    }
+    ol {
+        margin-block: 0;
+        padding-inline-start: 0;
+        list-style: decimal inside;
+    }
+    /* A paragraph that immediately follows a list starts a new labelled
+       section (e.g. "Old stack (reference):" after the current-stack list).
+       With the zeroed list margins it would otherwise butt against the last
+       bullet, so give it a full-line break above. */
+    :is(ul, ol) + p {
+        margin-block-start: 1lh;
+    }
+    /* Hanging indent for ordered-list items: wrapped lines align to the
+       text start (after "N. "), not to the marker. The first line pulls
+       its leading "1. " back into the gutter via negative text-indent. */
+    ol > li {
+        padding-inline-start: 3ch;
+        text-indent: -3ch;
+    }
+    li {
+        position: relative;
+    }
+    /* Hanging indent for ul items so wrapped lines align after the "- "
+       marker (2 chars: dash + space). Pad 2ch, pull first line back 2ch. */
+    ul > li {
+        padding-inline-start: 2ch;
+        text-indent: -2ch;
+    }
+    /* Nested lists: the child list should sit at "parent text start"
+       — i.e. one marker-width (2ch) right of the parent <li>'s start.
+       The parent <li>'s `padding-inline-start: 2ch` already puts text
+       there, so the nested list needs zero extra indent of its own. */
+    ul ul,
+    ul ol,
+    ol ul,
+    ol ol {
+        padding-inline-start: 0 !important;
+        margin-inline-start: 0 !important;
+    }
+    /* WebTUI's typography.css applies `content: '- '` to every `li` that
+       descends from any `ul` (descendant selector, not child) — so an
+       `<ol>` nested inside a `<ul>` shows `1. -` because each ol-li
+       inherits the ul marker. Suppress the pseudo ONLY on items inside
+       an `<ol>` so top-level ul items keep their `-` bullet. */
+    ol > li::before {
+        content: none !important;
+    }
+    /* Continuation paragraphs inside an <li> should hang under the
+       first-line text, not under the marker. */
+    li > p {
+        margin-block: 0;
+    }
+
+    /* Bold text: darker + heavier than ambient body so emphasis carries
+       from across a room. Pinned to 700 (not 800): the default font
+       mIosevka-QP only ships 400/700, so 800 forced a fallback download
+       of bare 'Iosevka Web' (which has 100–900) just for slide bold —
+       ~180KB per visitor. 700 against the 400 body still reads clearly
+       full-screen, and keeps bold in the primary font. */
+    strong,
+    b {
+        font-weight: 700;
+        color: var(--foreground0);
+    }
+
+    blockquote {
+        --accent: var(--foreground2);
+        border-left: 3px solid var(--accent);
+        background-color: oklch(from var(--accent) calc(l * 1.15) c h / 0.08);
+        padding: 0.5lh 1.5ch;
+    }
+
+    /* Repo-card chips — mimic Quarto callout-tip/note/important/warning
+       styling. Use these in <Cols>/<Col> where blockquote callouts can't
+       be authored due to MDX indentation rules. */
+    .repo-card {
+        --accent: var(--blue);
+        border-left: 3px solid var(--accent);
+        background-color: oklch(from var(--accent) calc(l * 1.15) c h / 0.08);
+        padding: 0.5lh 1.5ch;
+    }
+    .repo-card-tip {
+        --accent: var(--green);
+    }
+    .repo-card-note {
+        --accent: var(--blue);
+    }
+    .repo-card-important {
+        --accent: var(--red);
+    }
+    .repo-card-warning {
+        --accent: var(--orange);
+    }
+    .repo-card-title {
+        color: var(--accent);
+        font-weight: 700;
+        margin-block-end: 0.25lh;
+    }
+
+    /* Fragments — opacity-step reveal */
+    .fragment {
+        opacity: 0.15;
+        transition: opacity 200ms ease-out;
+    }
+    .fragment[data-visible] {
+        opacity: 1;
+    }
+}
+
+/* Speaker notes — hidden in the main deck, visible in the popup */
+[is-~='notes'] {
+    display: none;
+}
+body[data-speaker-window] [is-~='notes'] {
+    display: block;
+}
+
+/* Bottom status bar — left: menu, center: URL or mobile slide controls,
+   right: the current slide number. */
+[is-~='slide-status'] {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 1lh;
+    line-height: 1lh;
+    padding-inline: 2ch;
+    background-color: var(--background1);
+    color: var(--foreground3);
+    /* Was 1.15em — bumped down to 1.12em so the link/page-chip glyphs
+       don't kiss the top + bottom edges of the 1lh-tall bar. Same
+       trick applied to the menu button below (1.1em → 1.07em). */
+    font-size: 1.12em;
+    display: grid;
+    /* menu (left, fixed) + center content + slide position (right) */
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 1ch;
+    align-items: center;
+    z-index: 10;
+    white-space: nowrap;
+    overflow: hidden;
+
+    .ss-center {
+        min-width: 0;
+        width: 100%;
+        justify-self: center;
+        display: flex;
+        justify-content: center;
+    }
+    .ss-mobile-nav {
+        display: none;
+    }
+    .ss-link {
+        color: var(--foreground2);
+        text-decoration: none;
+        justify-self: center;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+        max-width: 100%;
+        &:hover,
+        &:focus-visible {
+            color: var(--accent, var(--blue));
+        }
+    }
+    /* Menu / help button — bottom-left, Font Awesome 'bars' glyph
+       (\f0c9). Pulled flush to the bar's left edge via negative
+       margin that cancels the statusbar's padding-inline: 2ch. */
+    .ss-menu {
+        all: unset;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        justify-self: start;
+        height: 1lh;
+        padding: 0 1ch;
+        margin-inline-start: -1ch;
+        font-size: 1.07em;
+        line-height: 1;
+        color: var(--foreground2);
+        transition:
+            color 100ms linear,
+            background-color 100ms linear;
+        &:hover,
+        &:focus-visible {
+            color: var(--accent, var(--blue));
+            background-color: oklch(
+                from var(--accent, var(--blue))
+                    calc(l * var(--oklch-scale, 0.85)) c h / 0.1
+            );
+        }
+    }
+}
+
+@media screen and (max-width: 768px) {
+    [is-~='slide'] .slide-inner {
+        bottom: 44px;
+    }
+    [is-~='slide-status'] {
+        height: 44px;
+        line-height: normal;
+        font-size: 1rem;
+    }
+    .ss-center .ss-link {
+        display: none;
+    }
+    [is-~='slide-status'] .ss-mobile-nav {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 1ch;
+    }
+    .ss-mobile-nav button {
+        all: unset;
+        box-sizing: border-box;
+        display: inline-flex;
+        width: 44px;
+        height: 44px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--background3, var(--foreground3));
+        background: var(--background0);
+        color: var(--foreground1);
+        font-size: 1.35rem;
+        line-height: 1;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .ss-mobile-nav button:hover,
+    .ss-mobile-nav button:focus-visible {
+        color: var(--accent, var(--blue));
+        border-color: var(--accent, var(--blue));
+    }
+    .ss-mobile-nav button:disabled {
+        color: var(--foreground3);
+        cursor: default;
+        opacity: 0.5;
+    }
+}
+
+/* Keep mobile reading context when dense comparison tables become cards. */
+@media screen and (max-width: 600px) {
+    [data-deck-theme='pytorch'] table[data-mobile-cards],
+    [data-deck-theme='pytorch'] table[data-mobile-cards] tbody,
+    [data-deck-theme='pytorch'] table[data-mobile-cards] tr,
+    [data-deck-theme='pytorch'] table[data-mobile-cards] th,
+    [data-deck-theme='pytorch'] table[data-mobile-cards] td {
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        box-sizing: border-box;
+    }
+    [data-deck-theme='pytorch'] table[data-mobile-cards] {
+        border: 0;
+    }
+    [data-deck-theme='pytorch'] table[data-mobile-cards] thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    [data-deck-theme='pytorch'] table[data-mobile-cards] tbody tr {
+        border: 1px solid var(--pt-card-border);
+        margin-block: 0.7lh;
+        padding: 0.35lh 1ch;
+    }
+    [data-deck-theme='pytorch'] table[data-mobile-cards] tbody td {
+        border: 0;
+        padding: 0.3lh 0;
+    }
+    [data-deck-theme='pytorch'] table[data-mobile-cards] tbody td::before {
+        content: attr(data-mobile-label);
+        display: block;
+        margin-block-end: 0.1lh;
+        color: var(--foreground2);
+        font-size: 0.74em;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    [data-deck-theme='pytorch']
+        table[data-mobile-cards]
+        tbody
+        td[data-mobile-title] {
+        padding-block-end: 0.45lh;
+        font-weight: 700;
+    }
+    [data-deck-theme='pytorch']
+        table[data-mobile-cards]
+        tbody
+        td[data-mobile-title]::before {
+        content: none;
+    }
+}
+
+/* Overview mode — Esc shows all slides as a landscape grid.
+   Each tile is a 16:9 box rendered at the natural slide size, then
+   scaled down via CSS transform so the type cascade is preserved. The
+   tile itself uses aspect-ratio so it always reads as a landscape
+   "preview" regardless of viewport width. */
+[is-~='presentation'][data-mode='overview'] {
+    [is-~='slides'] {
+        display: grid;
+        /* Tighter minmax (24ch from 36ch) so 4-6 tiles fit per row at
+           normal viewport, matching Reveal's overview density. */
+        grid-template-columns: repeat(auto-fit, minmax(24ch, 1fr));
+        grid-auto-rows: auto;
+        gap: 2ch;
+        padding: 2lh 3ch calc(2lh + 1lh) 3ch;
+        overflow-y: auto;
+        height: 100%;
+        align-content: start;
+    }
+    [is-~='slide'] {
+        position: relative !important;
+        inset: auto !important;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        visibility: visible !important;
+        contain: none;
+        opacity: 0.75 !important;
+        pointer-events: auto !important;
+        cursor: pointer;
+        border: 1px solid var(--background2);
+        background-color: var(--background0);
+        overflow: hidden;
+        padding: 0 !important;
+        transform: none !important;
+        transition: none;
+        display: block !important;
+    }
+    /* .slide-inner: render the slide at 1280x720 design canvas, then
+       scale-down via transform so it fits the tile. JS sets --ov-scale
+       per tile based on the actual rendered width. */
+    [is-~='slide'] .slide-inner {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1280px !important;
+        min-width: 1280px !important;
+        max-width: none !important;
+        height: 720px !important;
+        box-sizing: border-box;
+        transform-origin: top left;
+        transform: scale(var(--ov-scale, 0.32));
+        padding: 1lh 4ch;
+        font-size: 22px !important;
+        line-height: 1.4;
+        display: flex;
+        flex-direction: column;
+        justify-content: safe center;
+    }
+    /* Per-tile slide-number badge (top-right corner). Reveal puts the
+       slide index there so the audience can navigate by number. JS
+       sets data-slide-index on each <slide> when entering overview. */
+    [is-~='slide']::after {
+        content: attr(data-slide-index);
+        position: absolute;
+        top: 0.25lh;
+        right: 0.5ch;
+        font-size: 0.75em;
+        color: var(--foreground2);
+        font-variant-numeric: tabular-nums;
+        z-index: 2;
+        pointer-events: none;
+    }
+    [is-~='slide'] {
+        transition:
+            box-shadow 100ms linear,
+            border-color 100ms linear,
+            opacity 100ms linear;
+    }
+    [is-~='slide']:hover {
+        opacity: 1 !important;
+        border-color: var(--accent, var(--blue));
+        box-shadow: 3px 3px 0 0 var(--foreground0);
+    }
+    /* Stronger current-slide highlight — outline + larger shadow so
+       the eye snaps to where you are even in a dense grid. */
+    [is-~='slide'][data-current] {
+        opacity: 1 !important;
+        border-color: var(--accent, var(--blue));
+        outline: 2px solid var(--accent, var(--blue));
+        outline-offset: 1px;
+        box-shadow: 4px 4px 0 0 var(--foreground0);
+    }
+    [is-~='slide'][data-current]::after {
+        color: var(--accent, var(--blue));
+        font-weight: var(--font-weight-bold);
+    }
+}
+
+/* Click-to-zoom modal (lives at body root, scoped to slides only) */
+.slide-zoom-dialog {
+    border: none;
+    padding: 0;
+    background: transparent;
+    margin: auto;
+    max-width: 95vw;
+    max-height: 95vh;
+}
+.slide-zoom-dialog::backdrop {
+    background-color: oklch(from var(--background0) l c h / 0.85);
+    backdrop-filter: blur(4px);
+}
+.slide-zoom-dialog img {
+    max-width: 95vw;
+    max-height: 95vh;
+    width: auto;
+    height: auto;
+    cursor: zoom-out;
+    background-color: var(--background0);
+    border: 1px solid var(--background2);
+}
+
+/* PDF print: one slide per page. Triggered by either the browser's
+   native print (⌘P) or the in-page `p` key (which adds .slides-print-mode
+   to <body> and then calls window.print()). Both selectors share the
+   same ruleset via the :is() group below. */
+:is(body.slides-print-mode, body) [is-~='presentation'] {
+    /* default deck mode unchanged */
+}
+
+/* 16:9 for PDF export — the portable grid uses viewport-relative
+   sizing on screen (vw ch lh) but @page is a fixed sheet; 11in holds
+   the longest content slides without overflow. Chrome's print shim
+   still respects this from the main CSS even when triggered via
+   ?print-pdf / p key. */
+@page {
+    size: 11in 6.1875in;
+    margin: 0;
+}
+
+@media print {
+    body.slides-print-mode {
+        background-color: white;
+    }
+}
+
+/* The actual print-layout rules. We can't combine an at-rule with a
+   selector, so duplicate the ruleset under @media print and under the
+   body.slides-print-mode class. */
+@media print {
+    [is-~='presentation'] {
+        position: static !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+    [is-~='slides'] {
+        display: block !important;
+        height: auto !important;
+    }
+    [is-~='slide'] {
+        position: relative !important;
+        inset: auto !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        contain: none !important;
+        pointer-events: auto !important;
+        transform: none !important;
+        width: 100%;
+        /* Fill the sheet rather than holding 16/9 against it. With
+           aspect-ratio the slide keeps a height the paper may not share,
+           so it either leaves a band of white (Letter) or spills onto
+           extra pages (Tabloid). 100vh under print media is one page. */
+        height: 100vh;
+        page-break-after: always;
+        break-after: page;
+        break-inside: avoid;
+    }
+    [is-~='slide-status'],
+    .deck-slide-number {
+        display: none !important;
+    }
+    /* Screen-reader skip link hides off-screen via translateY; print resets
+       transforms, so it would reappear on every page. Hard-hide it here. */
+    .skip-link {
+        display: none !important;
+    }
+    [is-~='slide'] .slide-inner {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        transform: none !important;
+        /* Same flex column + centering + scale + clip as the
+           .slides-print-mode ruleset below. This block used to omit the
+           flex properties, so printed slides lost the vertical centering
+           the screen deck has and sat against the bottom-left corner with
+           dead space above. `safe center` degrades to flex-start when a
+           slide overflows, which is what keeps the top from being clipped. */
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: safe center !important;
+        padding: 1lh 4ch !important;
+        /* Print sheet is 11in wide — vw scales huge. Pull clamp down so
+           the 3-code-block slide and other dense pages fit without clip. */
+        font-size: calc(
+            clamp(0.62rem, 0.9vw + 0.2rem, 1.15rem) * var(--print-fit, 1)
+        ) !important;
+        overflow: hidden !important;
+    }
+    /* Footer is position:fixed, which doesn't paginate — convert to
+       per-slide absolute so it appears on every page, not just once. */
+    @media print {
+        .pytorch-footer {
+            position: absolute !important;
+            left: 2ch !important;
+            right: 2ch !important;
+            bottom: 1lh !important;
+        }
+    }
+}
+body.slides-print-mode [is-~='presentation'] {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+}
+body.slides-print-mode [is-~='slides'] {
+    display: block !important;
+    height: auto !important;
+}
+body.slides-print-mode [is-~='slide'] {
+    position: relative !important;
+    inset: auto !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    contain: none !important;
+    pointer-events: auto !important;
+    transform: none !important;
+    width: 100%;
+    /* See the @media print copy above: fill the sheet, do not impose a
+       ratio the paper does not have. */
+    height: 100vh;
+    page-break-after: always;
+    break-after: page;
+    break-inside: avoid;
+}
+body.slides-print-mode .skip-link {
+    display: none !important;
+}
+body.slides-print-mode [is-~='slide-status'],
+body.slides-print-mode .deck-slide-number {
+    display: none !important;
+}
+body.slides-print-mode [is-~='slide'] .slide-inner {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    transform: none !important;
+    /* Re-assert the deck-mode flex column so figure { flex: 1 } can
+       still grow figures to fill the printed page. Without these, the
+       figure falls back to intrinsic size — matplotlib SVGs measure
+       in inches and the browser shrinks them to tiny thumbnails. */
+    display: flex !important;
+    flex-direction: column !important;
+    /* Centre the content vertically, as the screen deck does. Without
+       this the block is a flex column anchored at flex-start, so short
+       slides print hard against the top and read as bottom-heavy once
+       the footer stamp lands. */
+    justify-content: safe center !important;
+    padding: 1lh 4ch !important;
+    /* Same tightened clamp as @media print above. */
+    font-size: calc(
+        clamp(0.62rem, 0.9vw + 0.2rem, 1.15rem) * var(--print-fit, 1)
+    ) !important;
+    overflow: hidden !important;
+}
+
+/* Title wave + shadows: Skia fills text-shadow / drop-shadow as
+   a solid rect (p1 rect 35,98,451,152 fill #000 + duplicate span at
+   0.75pt). Strip every shadow for print; wave is supplied by the
+   <img> (print bg alone disappears when "Background graphics" is
+   off). Placed OUTSIDE any @media print so it also fires for
+   slides-print-mode (triggered by p key, not media query). */
+body.slides-print-mode #title-slide .slide-inner {
+    text-shadow: none !important;
+}
+body.slides-print-mode #title-slide .title-slide-qr span {
+    text-shadow: none !important;
+}
+body.slides-print-mode [data-deck-theme='pytorch'] #title-slide .slide-inner {
+    text-shadow:
+        0 1px 0 rgb(0 0 0 / 0.3),
+        0 2px 0 rgb(0 0 0 / 0.2),
+        0 3px 0 rgb(0 0 0 / 0.1) !important;
+}
+body.slides-print-mode #title-slide .title-slide-qr img {
+    filter: invert(1) !important;
+}
+body.slides-print-mode #title-slide .title-wave {
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    pointer-events: none !important;
+}
+body.slides-print-mode #title-slide {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+}
+@media print {
+    #title-slide .slide-inner {
+        text-shadow: none !important;
+    }
+    #title-slide .title-slide-qr span {
+        text-shadow: none !important;
+    }
+    #title-slide .title-slide-qr img {
+        filter: invert(1) !important;
+    }
+    #title-slide .title-wave {
+        display: block !important;
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+        pointer-events: none !important;
+    }
+    #title-slide {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+}
+/* Per-slide link back to the web deck (injected by Presentation.astro).
+   Hidden on screen; printed bottom-left on every page of a PDF export. */
+.slide-web-link {
+    display: none;
+}
+@media print {
+    .slide-web-link {
+        display: block;
+        position: absolute;
+        bottom: 0.8lh;
+        left: 2ch;
+        font-size: 0.7em;
+        color: var(--foreground2, #555);
+        font-family: var(--font-family, monospace);
+        text-decoration: none;
+        z-index: 100;
+    }
+}
+body.slides-print-mode .slide-web-link {
+    display: block;
+    position: absolute;
+    bottom: 0.8lh;
+    left: 2ch;
+    font-size: 0.7em;
+    color: var(--foreground2, #555);
+    font-family: var(--font-family, monospace);
+    text-decoration: none;
+    z-index: 100;
+}
+
+/* Theme-aware title slide logo. Two SVG variants ship; show the one
+   that contrasts against the current background. `!important` is
+   required because slides.css's `[is-~='slide'] img { display: block }`
+   has higher specificity than a bare `.title-slide-logo-dark` rule. */
+.title-slide-logo-dark {
+    display: none !important;
+}
+:root[data-webtui-theme='custom-dark'] .title-slide-logo-light,
+:root[data-webtui-theme='catppuccin'] .title-slide-logo-light {
+    display: none !important;
+}
+:root[data-webtui-theme='custom-dark'] .title-slide-logo-dark,
+:root[data-webtui-theme='catppuccin'] .title-slide-logo-dark {
+    display: block !important;
+}
+
+/* Generic theme-aware figure pair — usable in any slide content for
+   data plots that ship both a light and a dark variant. Same pattern
+   as the title-slide logo above, just classes you can spray anywhere. */
+.figure-dark {
+    display: none !important;
+}
+:root[data-webtui-theme='custom-dark'] .figure-light,
+:root[data-webtui-theme='catppuccin'] .figure-light {
+    display: none !important;
+}
+:root[data-webtui-theme='custom-dark'] .figure-dark,
+:root[data-webtui-theme='catppuccin'] .figure-dark {
+    display: block !important;
+}
+
+/* Persistent deck-corner logo: small, tight to the bottom-right corner
+   above the status bar, on every slide. Theme-swapped same way as the
+   title slide logo. */
+/* Both the position and the SIZE carry !important. The dark variant is
+   hidden by `.deck-corner-logo-dark { display: none !important }` and
+   re-shown by a `:root[data-webtui-theme=...]` rule, which outranks this
+   bare class selector -- so without !important here the dark logo came
+   back visible but UNSIZED and rendered 444px tall across the slide,
+   while the light one (never re-shown by a higher-specificity rule)
+   stayed at its correct 44px. */
+.deck-corner-logo {
+    position: fixed !important;
+    bottom: calc(1lh + 0.5lh) !important;
+    right: 1ch !important;
+    /* Argonne | ALCF lockup is wide (6.6:1); size by height like the
+       old mark but a touch taller so the wordmark reads at distance. */
+    height: 1.6lh !important;
+    width: auto !important;
+    /* No opacity dim — the black/white SVG variants already contrast
+       appropriately against their respective theme backgrounds. The
+       previous opacity:0.5 made both variants look washed-out grey. */
+    z-index: 5;
+    pointer-events: none;
+}
+.deck-corner-logo-dark {
+    display: none !important;
+}
+:root[data-webtui-theme='custom-dark'] .deck-corner-logo-light,
+:root[data-webtui-theme='catppuccin'] .deck-corner-logo-light {
+    display: none !important;
+}
+:root[data-webtui-theme='custom-dark'] .deck-corner-logo-dark,
+:root[data-webtui-theme='catppuccin'] .deck-corner-logo-dark {
+    display: block !important;
+}
+/* Hide the persistent logo on the title slide — that slide has its own
+   bigger .title-slide-logo positioned the same place. The title slide
+   uses id="title-slide"; the [is-~='presentation'] :has(...) check
+   below lights up only when the title slide is the current one. */
+[is-~='presentation']:has(#title-slide[data-current]) .deck-corner-logo {
+    display: none !important;
+}
+/* ...except in print, where there is no "current" slide -- every slide is
+   on its own sheet, so the title page would be the one page with no mark.
+   Re-show it there, but ONLY the variant the theme has not hidden: an
+   unqualified `.deck-corner-logo-light { display: block }` also overrides
+   the dark-theme hide above, which put a full-size light logo across the
+   middle of every dark slide on screen. Re-assert the theme guards, and
+   keep the sizing the .deck-corner-logo rule already sets. */
+@media print {
+    :root:not([data-webtui-theme='custom-dark']):not(
+            [data-webtui-theme='catppuccin']
+        )
+        [is-~='presentation']:has(#title-slide[data-current])
+        .deck-corner-logo-light,
+    :root:is(
+            [data-webtui-theme='custom-dark'],
+            [data-webtui-theme='catppuccin']
+        )
+        [is-~='presentation']:has(#title-slide[data-current])
+        .deck-corner-logo-dark {
+        display: block !important;
+    }
+}
+/* Hide the persistent logo on small screens — at narrow widths (notably
+   phone landscape, ~874px wide with a 402px height) it overlaps the content
+   rather than tucking into a corner, and the gutter reservation it forces
+   on the slide's last flow child costs more horizontal room than the mark
+   is worth there. The title slide still shows its own bigger logo. The
+   height breakpoint covers wide-but-short decks where the content column
+   runs into the mark; past this point the mark is not worth the crowding. */
+@media (max-width: 1024px), (max-height: 800px) {
+    .deck-corner-logo {
+        display: none !important;
+    }
+    /* Nothing left to reserve room for. */
+    [is-~='presentation']:not(:has(#title-slide[data-current]))
+        [is-~='slide'][data-current]
+        .slide-inner {
+        --deck-logo-gutter: 0;
+    }
+}
+
+/* The corner logo is position:fixed at the bottom-right of the viewport,
+   so the content it can collide with is the LAST block on the slide, not the
+   widest. Reserve vertical room for it on that block instead of stealing
+   inline-size from every last child. A plain :last-child would land on the
+   hidden <aside is-="notes"> that most slides end with, so count only
+   visible flow children.
+
+   --deck-logo-gutter is in lh: the mark sits 1lh + 0.5lh above the viewport
+   bottom and is 1.6lh tall, so it occupies the bottom ~1.6lh of the
+   slide-inner box (its bottom edge is 0.5lh above the slide-inner's bottom
+   edge) — plus a small breathing margin. The old rule used a 15ch inline
+   gutter, which cost full-width figures ~200px of width even though the
+   logo is only ~1.6lh tall. */
+[is-~='slide']
+    .slide-inner
+    > :nth-last-child(1 of :not([is-~='notes'], style, script)) {
+    /* Margin, not padding: reserving on the block axis keeps full-width
+       figures and charts clear of a bottom-right mark without narrowing them.
+       No max-height cap — clamping the last flow child's height squashes
+       flex/figure children and defeats their own aspect-ratio sizing. */
+    margin-block-end: var(--deck-logo-gutter, 0);
+}
+/* Gutter applies only where the logo is actually visible. Keep these bounds
+   identical to the hide rule above, or short-wide decks pay for a gutter
+   reserving room for a logo that isn't there. */
+@media (min-width: 1025px) and (min-height: 801px) {
+    [is-~='presentation']:not(:has(#title-slide[data-current]))
+        [is-~='slide'][data-current]
+        .slide-inner {
+        /* Mark is 1.6lh tall starting 0.5lh above the slide-inner bottom;
+           2.5lh leaves the bottom row of the last block clear of it. */
+        --deck-logo-gutter: 2.5lh;
+    }
+}
+
+/* Slide number, top-right, linking to the current slide. The status bar
+   at the bottom already carries one, but it is small and easy to miss
+   from the back of a room; this is the one someone photographs to find
+   their place again. Hidden on the title slide, which has its own QR. */
+.deck-slide-number {
+    position: fixed;
+    top: 1lh;
+    right: 1ch;
+    z-index: 6;
+    font-size: 0.72em;
+    color: var(--foreground2);
+    text-decoration: none;
+    padding: 0 0.6ch;
+    border: 1px solid var(--background3, var(--foreground3));
+    background: var(--background0);
+    line-height: 1.4;
+}
+.deck-slide-number:hover {
+    color: var(--foreground0);
+    border-color: var(--foreground2);
+}
+[is-~='presentation']:has(#title-slide[data-current]) .deck-slide-number {
+    display: none !important;
+}
+@media (max-width: 768px) {
+    .deck-slide-number {
+        display: none !important;
+    }
+}
+
+/* Footnotes on slides: hide the appended <section data-footnotes>
+   list (it would otherwise render as overflow on slide 1) and turn
+   the inline [^N] superscript into a small hover popover. These
+   selectors must live at the top level — the source <section> is a
+   child of <main is-="presentation">, not of [is-~='slide']. */
+[is-~='presentation'] section[data-footnotes],
+[is-~='presentation'] section.footnotes {
+    display: none !important;
+}
+.footnote-popover {
+    display: inline;
+    position: relative;
+    cursor: pointer;
+}
+/* PyTorch deck PDF: the on-screen 1.25em heading reads as body text on
+   a 13.33in page. */
+@media print {
+    [data-deck-theme='pytorch']
+        [is-~='slide']:not(#title-slide)
+        .slide-inner
+        > h2 {
+        font-size: 1.7em;
+    }
+}
+body.slides-print-mode
+    [data-deck-theme='pytorch']
+    [is-~='slide']:not(#title-slide)
+    .slide-inner
+    > h2 {
+    font-size: 1.7em;
+}
+/* Cover slide (PyTorch deck): the lockup is part of the slide, so hide
+   the footer logos on screen and the logo band in print. */
+[data-deck-theme='pytorch']:has(#cover[data-current]) .pytorch-footer {
+    display: none !important;
+}
+/* Phones keep the status bar: it carries the prev/next buttons. */
+@media (min-width: 769px) {
+    [data-deck-theme='pytorch']:has(#cover[data-current])
+        [is-~='slide-status'] {
+        display: none !important;
+    }
+}
+@media print {
+    [data-deck-theme='pytorch'] #cover::before {
+        content: none !important;
+    }
+}
+/* Slides grown to fill the page (Presentation.astro: growPrintSlide) sit
+   at the top so the logo band is the only reserved space. */
+@media print {
+    [data-deck-theme='pytorch'] .slide-inner[data-print-grow] {
+        justify-content: flex-start !important;
+    }
+    /* Flex items must not shrink below their content, or a figure's <img>
+       spills over the text below it and the fit check never sees it. */
+    [data-deck-theme='pytorch'] .slide-inner[data-print-grow] > * {
+        flex-shrink: 0 !important;
+    }
+}
+body.slides-print-mode
+    [data-deck-theme='pytorch']
+    .slide-inner[data-print-grow] {
+    justify-content: flex-start !important;
+}
+body.slides-print-mode
+    [data-deck-theme='pytorch']
+    .slide-inner[data-print-grow]
+    > * {
+    flex-shrink: 0 !important;
+}
+/* Per-slide footnote list (Presentation.astro): print only. */
+.slide-print-footnotes {
+    display: none;
+}
+@media print {
+    .slide-print-footnotes {
+        display: block;
+        width: 100%;
+        margin: 0.6lh 0 0;
+        padding: 0.3lh 0 0 2.5ch;
+        border-top: 1px solid var(--background3, #ccc);
+        font-size: 0.62em;
+        line-height: 1.35;
+        color: var(--foreground1, #333);
+    }
+    .slide-print-footnotes li::marker {
+        color: var(--red, #c00);
+    }
+    .footnote-popover-content {
+        display: none !important;
+    }
+}
+.footnote-popover-trigger {
+    display: inline;
+}
+.footnote-popover-content {
+    display: none;
+    white-space: normal;
+}
+.footnote-popover[data-open] > .footnote-popover-content {
+    display: block;
+    position: fixed;
+    top: var(--popover-top, auto);
+    left: var(--popover-left, auto);
+    margin: 0;
+    background-color: var(--background1);
+    border: 1px solid var(--foreground2);
+    /* More horizontal breathing room than vertical — citation text
+       feels cramped against the border at 1-2ch but reads cleanly at
+       3ch+ inset. Reset any inherited text-indent so the first line
+       doesn't kiss the border while subsequent lines indent normally. */
+    padding: 0.5lh 3ch;
+    text-indent: 0;
+    max-width: min(60ch, calc(100vw - 6ch));
+    width: max-content;
+    /* Cap to the gap the positioner measured and scroll the rest. Without
+       this a long footnote opened near the bottom of a slide ran off the
+       screen with its tail unreachable -- the box has no page to continue
+       onto. Fallback keeps it on-screen if the JS has not run yet. */
+    max-height: var(--popover-max-h, calc(100vh - 4lh));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Break long tokens (URLs, citation titles, etc) instead of
+       overflowing past the right border. */
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    font-size: 0.85em;
+    line-height: 1.4;
+    z-index: 1000;
+    box-shadow: 2px 2px 0 0 var(--foreground0);
+    box-sizing: border-box;
+}
+
+/* ── DOE deck chrome ─────────────────────────────────────────────────────
+   Decks with `theme: doe` in frontmatter follow the DOE / Genesis Mission
+   slide template: a footer with the Genesis Mission mark at left and the
+   DOE wordmark at right, a black title slide over the cover line art, and
+   black section slides (<Slide variant="dark">). The ANL corner logo is
+   swapped out for the footer. Colours come from themes/doe.css. */
+html[data-webtui-theme='doe'] .deck-corner-logo {
+    display: none !important;
+}
+/* No corner logo, so no gutter to clear it. */
+html[data-webtui-theme='doe']
+    [is-~='presentation']
+    [is-~='slide'][data-current]
+    .slide-inner {
+    --deck-logo-gutter: 0;
+}
+.doe-footer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 1lh;
+    z-index: 5;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 0.5lh 2ch;
+    background: var(--background0);
+    pointer-events: none;
+}
+/* Heights keep the template's ratio: the wordmark's ink is 0.56 of the
+   mark's, and its baseline sits 0.09 of the mark's height above the
+   mark's bottom edge. */
+/* Two classes deep: a broader img rule sets height:auto and would win. */
+.doe-footer > .doe-footer-genesis {
+    height: 1lh;
+    width: auto;
+}
+.doe-footer > .doe-footer-doe {
+    height: 0.56lh;
+    width: auto;
+    margin-bottom: 0.09lh;
+}
+/* Clear the status bar plus the taller ALCF footer (its top edge
+   sits at ~3.8rlh with the vh-sized lockups). */
+html[data-webtui-theme='alcf']
+    [is-~='presentation']
+    [is-~='slide']
+    .slide-inner {
+    bottom: 4rlh;
+}
+html[data-webtui-theme='doe']:has(#title-slide[data-current]) .doe-footer {
+    display: none;
+}
+
+html[data-webtui-theme='doe'] :is(#title-slide, [data-variant='dark']) {
+    --background0: oklch(from #000000 l c h);
+    --background1: oklch(from #1a1a1c l c h);
+    --background2: oklch(from #26272b l c h);
+    --background3: oklch(from #34353a l c h);
+    --foreground0: oklch(from #ffffff l c h);
+    --foreground1: oklch(from #e6e7ea l c h);
+    --foreground2: oklch(from #b9bbc2 l c h);
+    --foreground3: var(--doe-grey);
+    /* Derived vars resolve where they are declared (on <html>), so they
+       keep the light values unless restated here. */
+    --text: var(--foreground1);
+    --base: var(--background0);
+    --mantle: var(--background1);
+    --crust: var(--background2);
+    --code-bg: var(--background1);
+    --code-fg: var(--foreground2);
+    --callout-color: var(--foreground2);
+    --url: oklch(from #8ccafd l c h);
+    /* Inline code chips: the dark-theme values (see custom-dark above). */
+    --chip-l: 0.84;
+    --chip-fill-l: 0.84;
+    --chip-fill-a: 0.12;
+    --h1: var(--foreground0);
+    --h2: var(--foreground0);
+    --h3: var(--foreground0);
+    --h4: var(--foreground0);
+    --h5: var(--foreground0);
+    --h6: var(--foreground0);
+    color: var(--foreground1);
+    background-color: var(--background0);
+}
+/* Backgrounds live in their own rules: the :is() above carries the ID's
+   specificity, so a background there would beat the variant rule. */
+/* The cover art is a full 16:9 slide: span the width and anchor it to the
+   bottom, as the template does. On a taller viewport the extra height is
+   black above it. */
+html[data-webtui-theme='doe'] #title-slide {
+    background: var(--background0) url('/doe-template/cover-lines.webp') center
+        bottom / 100% auto no-repeat;
+}
+/* Template cover: a large regular-weight title top-left, the subtitle right
+   under it, then the name and date block well below, all upright. */
+html[data-webtui-theme='doe'] #title-slide .slide-inner {
+    justify-content: flex-start;
+    padding-block-start: 2lh;
+}
+html[data-webtui-theme='doe'] #title-slide h1 {
+    /* Kept inside the left half: the art's lines fill the top right. */
+    max-inline-size: 30ch;
+    font-size: 1.4lh;
+    font-weight: 400;
+    letter-spacing: -0.02ch;
+    line-height: 1.1;
+    margin-block-end: 0;
+}
+html[data-webtui-theme='doe'] #title-slide h1 * {
+    font-weight: inherit;
+}
+html[data-webtui-theme='doe'] #title-slide .title-slide-thesis {
+    margin-block-start: 0.25lh;
+    font-style: normal;
+    color: var(--foreground0);
+}
+html[data-webtui-theme='doe'] #title-slide .title-slide-thesis + p,
+html[data-webtui-theme='doe'] #title-slide h1 + p:not(.title-slide-thesis) {
+    margin-block-start: 2lh;
+}
+html[data-webtui-theme='doe'] #title-slide p {
+    color: var(--foreground0);
+}
+html[data-webtui-theme='doe'] #title-slide :is(em, i) {
+    font-style: normal;
+}
+html[data-webtui-theme='doe'] #title-slide strong {
+    font-weight: 500;
+}
+/* Full-width art fills the top right, where the QR sat. The black below
+   the art's horizontal line is free, but its height is 0.2 of the slide
+   width, so the QR shrinks to fit a 4:3 screen too. */
+html[data-webtui-theme='doe'] #title-slide .title-slide-qr {
+    top: auto;
+    bottom: 0.5lh;
+}
+html[data-webtui-theme='doe'] #title-slide .title-slide-qr img {
+    width: 8ch;
+    height: 8ch;
+}
+html[data-webtui-theme='doe'] [is-~='slide'][data-variant='dark'] {
+    background: var(--background0) url('/doe-template/contents-lines.webp')
+        center / cover no-repeat;
+}
+/* Code on the black slides: every token already carries the Vim/Kitty dark
+   colours as --shiki-custom-dark, so switch to those. No extra HTML. */
+html[data-webtui-theme='doe']
+    :is(#title-slide, [data-variant='dark'])
+    .astro-code
+    span:not(.line) {
+    color: var(--shiki-custom-dark) !important;
+    font-style: var(--shiki-custom-dark-font-style) !important;
+    font-weight: var(--shiki-custom-dark-font-weight) !important;
+    text-decoration: var(--shiki-custom-dark-text-decoration) !important;
+}
+/* QR SVGs resolve to black as <img>; invert them on the black slides. */
+html[data-webtui-theme='doe']
+    :is(#title-slide, [data-variant='dark'])
+    :is(.title-slide-qr, .thanks-qr)
+    img {
+    filter: invert(1);
+}
+/* ── PyTorch deck chrome ───────────────────────────────────────────────
+   pytorchcon-na26-ppt.pptx: Simple Light wave (bg.webp 1600×900) is the
+   TITLE background only; content slides are plain white with a low footer
+   band (flame + "PyTorch CONFERENCE — NORTH AMERICA 2026 —"). */
+[data-deck-theme='pytorch'] .deck-corner-logo {
+    display: none !important;
+}
+[data-deck-theme='pytorch']
+    [is-~='presentation'][data-deck-theme='pytorch']
+    [is-~='slide'][data-current]
+    .slide-inner {
+    --deck-logo-gutter: 0;
+}
+/* Title slide: full-bleed wave behind white text. The CSS bg is the
+   screen path; print/PDF renderers skip CSS background-image when
+   "Background graphics" is off, so an <img class="title-wave"> inside
+   .slide-inner carries the same art as content so the PDF always has
+   a wave. Hidden on screen, surfaced only for print. */
+[data-deck-theme='pytorch'] #title-slide {
+    background: var(--background0) url('/pytorch-template/bg.webp') center
+        center / cover no-repeat;
+}
+[data-deck-theme='pytorch'] #title-slide .title-wave {
+    display: none;
+}
+[data-deck-theme='pytorch'] #title-slide .slide-inner {
+    background: transparent;
+    justify-content: center;
+    color: var(--background0);
+    /* Tight + soft pair: separates white text from the light wave bands
+       without the muddy halo of one wide blur. Also used in print. */
+    --title-text-shadow:
+        0 1px 2px rgb(0 0 0 / 0.35), 0 2px 8px rgb(0 0 0 / 0.25);
+    text-shadow: var(--title-text-shadow);
+    bottom: 0;
+    font-size: clamp(1.25rem, 1.8vw + 0.5rem, 1.95rem) !important;
+    line-height: 1.35;
+    /* Cap width so title doesn't run under QR */
+    max-width: calc(100% - 19ch);
+}
+[data-deck-theme='pytorch'] #title-slide h1 {
+    font-size: 1.68em !important;
+    line-height: 1.06;
+    letter-spacing: -0.015em;
+}
+[data-deck-theme='pytorch'] #title-slide h3,
+[data-deck-theme='pytorch'] #title-slide .title-slide-thesis {
+    font-size: 0.72em;
+}
+[data-deck-theme='pytorch']:has(#title-slide[data-current])
+    [is-~='slide-status'] {
+    display: none;
+}
+@media screen and (min-width: 769px) {
+    [data-deck-theme='pytorch']:has(#title-slide[data-current])
+        .pytorch-footer {
+        display: flex;
+        left: auto;
+        right: 2ch;
+        bottom: 24px;
+    }
+    [data-deck-theme='pytorch']:has(#title-slide[data-current])
+        .pytorch-footer-lockup {
+        display: block !important;
+    }
+    [data-deck-theme='pytorch']:has(#title-slide[data-current])
+        :is(
+            .pytorch-footer-lockup-dark,
+            .pytorch-footer-anl,
+            .pytorch-footer-anl-dark
+        ) {
+        display: none !important;
+    }
+}
+/* Content slides: plain white (template's default), no wave. */
+[data-deck-theme='pytorch'] [is-~='slide']:not(#title-slide) {
+    background: var(--background0);
+}
+[data-deck-theme='pytorch'] [is-~='slide']:not(#title-slide) .slide-inner {
+    background: var(--background0);
+    bottom: 1lh;
+}
+/* Keep projected body text readable as the screen gets wider. */
+@media screen and (min-width: 1025px) and (min-height: 850px) {
+    [data-deck-theme='pytorch']
+        [is-~='slide']:not(#title-slide):not([data-size='sm'])
+        .slide-inner {
+        font-size: clamp(1.6rem, 1.6vw + 0.45rem, 2rem);
+    }
+    [data-deck-theme='pytorch'] [is-~='slide'][data-size='sm'] .slide-inner {
+        font-size: clamp(1.45rem, 1.35vw + 0.4rem, 1.75rem);
+    }
+}
+
+[data-deck-theme='pytorch'] #title-slide h1,
+[data-deck-theme='pytorch'] #title-slide h2,
+[data-deck-theme='pytorch'] #title-slide h3 {
+    color: var(--background0);
+}
+[data-deck-theme='pytorch'] #title-slide :is(p, li, span, em, strong, a) {
+    color: var(--background0);
+}
+[data-deck-theme='pytorch'] #title-slide a {
+    text-decoration-color: oklch(from #fff l c h / 0.5);
+}
+[data-deck-theme='pytorch'] #title-slide .title-slide-thesis {
+    color: oklch(from #fff l c h / 0.92);
+    font-style: normal;
+}
+/* PyTorch footer: official CONFERENCE lockup (vector), bottom-right above the status bar. */
+.pytorch-footer {
+    position: fixed;
+    left: 2ch;
+    right: auto;
+    bottom: 2lh;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    padding: 0;
+    pointer-events: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+.pytorch-footer-lockup,
+.pytorch-footer-lockup-dark {
+    width: 130px;
+    height: auto;
+}
+.pytorch-footer-lockup,
+.pytorch-footer-anl {
+    display: block;
+}
+.pytorch-footer-lockup-dark,
+.pytorch-footer-anl-dark {
+    display: none !important;
+}
+/* Argonne | ALCF lockup: bottom-right on screen, opposite the PyTorch
+   lockup. Print draws both via [is-~='slide']::before. */
+.pytorch-footer-anl,
+.pytorch-footer-anl-dark {
+    position: fixed;
+    right: 2ch;
+    bottom: 2lh;
+    width: clamp(168px, 13.1vw, 252px);
+    height: auto;
+}
+:root[data-webtui-theme='custom-dark']
+    :is(.pytorch-footer-lockup, .pytorch-footer-anl),
+:root[data-webtui-theme='catppuccin']
+    :is(.pytorch-footer-lockup, .pytorch-footer-anl),
+:root[data-webtui-theme='nvim-dark']
+    :is(.pytorch-footer-lockup, .pytorch-footer-anl) {
+    display: none !important;
+}
+:root[data-webtui-theme='custom-dark']
+    :is(.pytorch-footer-lockup-dark, .pytorch-footer-anl-dark),
+:root[data-webtui-theme='catppuccin']
+    :is(.pytorch-footer-lockup-dark, .pytorch-footer-anl-dark),
+:root[data-webtui-theme='nvim-dark']
+    :is(.pytorch-footer-lockup-dark, .pytorch-footer-anl-dark) {
+    display: block !important;
+}
+@media (max-width: 768px) {
+    .pytorch-footer {
+        display: none !important;
+    }
+}
+@media screen and (max-width: 1100px) and (max-height: 500px) {
+    .pytorch-footer {
+        display: none !important;
+    }
+}
+@media print {
+    .pytorch-footer {
+        position: absolute !important;
+        right: 2ch !important;
+        left: auto !important;
+        bottom: 0.8lh !important;
+    }
+    .pytorch-footer-lockup,
+    .pytorch-footer-anl {
+        display: block !important;
+    }
+    .pytorch-footer-lockup-dark,
+    .pytorch-footer-anl-dark {
+        display: none !important;
+    }
+}
+body.slides-print-mode .pytorch-footer {
+    position: absolute !important;
+    right: 2ch !important;
+    left: auto !important;
+    bottom: 0.8lh !important;
+}
+body.slides-print-mode :is(.pytorch-footer-lockup, .pytorch-footer-anl) {
+    display: block !important;
+}
+body.slides-print-mode
+    :is(.pytorch-footer-lockup-dark, .pytorch-footer-anl-dark) {
+    display: none !important;
+}
+
+/* Title slide authors: one name per line (MDX wraps consecutive lines
+   into separate <p> tags when blank-line separated). */
+[data-deck-theme='pytorch'] #title-slide .title-authors {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15lh;
+    margin-block: 0.3lh 0.6lh;
+}
+[data-deck-theme='pytorch'] #title-slide .title-authors span {
+    display: block;
+    line-height: 1.35;
+}
+[data-deck-theme='pytorch'] #title-slide .title-slide-qr {
+    position: absolute;
+    top: 1.5lh;
+    right: 2ch;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3lh;
+    padding: 0;
+    background: transparent;
+    text-decoration: none;
+    z-index: 2;
+}
+[data-deck-theme='pytorch'] #title-slide .title-slide-qr img {
+    width: 18ch;
+    height: 18ch;
+    display: block;
+    filter: invert(1) drop-shadow(0 1px 4px rgba(0, 0, 0, 0.5));
+}
+[data-deck-theme='pytorch'] #title-slide .title-slide-qr span {
+    font-size: 0.76em;
+    color: #fff;
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    background: rgba(0, 0, 0, 0.35);
+    padding: 0.15ch 0.8ch;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+/* "Interactive version" caption over the QR: only in a PDF, where the
+   reader is not already looking at the web deck. */
+[data-deck-theme='pytorch'] #title-slide .title-slide-qr .title-qr-print-note {
+    display: none;
+    max-width: 22ch;
+    white-space: normal;
+    text-align: center;
+    overflow: visible;
+}
+@media print {
+    [data-deck-theme='pytorch']
+        #title-slide
+        .title-slide-qr
+        .title-qr-print-note {
+        display: block;
+    }
+}
+body.slides-print-mode
+    [data-deck-theme='pytorch']
+    #title-slide
+    .title-slide-qr
+    .title-qr-print-note {
+    display: block;
+}
+[data-deck-theme='pytorch'] #title-slide .title-conf-line {
+    margin-top: 0.8lh;
+}
+
+/* On narrow screens the QR sits over the title because the title card is
+   vertically centered while the QR is pinned to its top edge. The slide URL
+   is already available in the browser chrome, so give the title the full
+   width and remove the duplicate QR from the phone layout. */
+@media screen and (max-width: 768px) {
+    [data-deck-theme='pytorch'] #title-slide .slide-inner {
+        max-width: 100% !important;
+    }
+    [data-deck-theme='pytorch'] #title-slide .title-slide-qr {
+        display: none !important;
+    }
+}
+
+/* Title slide has no footer — the wave is the whole slide. */
+/* Print: hide the fixed wave + footer, give each page a light border. */
+/* Print: the fixed footer repeats on every page but can only carry
+   one lockup set for the whole document, so print replaces it with a
+   per-slide footer (the ::before layers below) and hides the fixed
+   one. The DOE title slide carries no footer, as on screen. */
+@media print {
+    .doe-footer {
+        display: none !important;
+    }
+}
+body.slides-print-mode .doe-footer {
+    display: none !important;
+}
+/* Per-slide print footer, DOE: Genesis mark bottom-left, DOE strip
+   bottom-right (the fixed footer's space-between layout, at its
+   sizes). Dark slides take the on-dark art; the title slide takes
+   none. Background layers are only fetched in print contexts, and
+   print-color-adjust keeps them printing with background graphics
+   off. The same ruleset appears under @media print and under
+   .slides-print-mode, like the rest of the print layout. */
+@media print {
+    html[data-webtui-theme='doe'] [is-~='slide']::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image:
+            url('/doe-template/genesis-on-light.png'),
+            url('/doe-template/doe-on-light.png');
+        background-position:
+            left 2ch bottom 1.5lh,
+            right 2ch bottom 1.6lh;
+        background-size:
+            auto 1lh,
+            auto 0.56lh;
+        background-repeat: no-repeat;
+        pointer-events: none;
+        z-index: 5;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+    html[data-webtui-theme='doe'] [is-~='slide'][data-variant='dark']::before {
+        background-image:
+            url('/doe-template/genesis-on-dark.png'),
+            url('/doe-template/doe-on-dark.png');
+    }
+    html[data-webtui-theme='doe'] #title-slide::before {
+        content: none;
+    }
+}
+html[data-webtui-theme='doe'] body.slides-print-mode [is-~='slide']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        url('/doe-template/genesis-on-light.png'),
+        url('/doe-template/doe-on-light.png');
+    background-position:
+        left 2ch bottom 1.5lh,
+        right 2ch bottom 1.6lh;
+    background-size:
+        auto 1lh,
+        auto 0.56lh;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    z-index: 5;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+}
+html[data-webtui-theme='doe']
+    body.slides-print-mode
+    [is-~='slide'][data-variant='dark']::before {
+    background-image:
+        url('/doe-template/genesis-on-dark.png'),
+        url('/doe-template/doe-on-dark.png');
+}
+html[data-webtui-theme='doe'] body.slides-print-mode #title-slide::before {
+    content: none;
+}
+/* ── ALCF deck chrome ────────────────────────────────────────────────────
+   Decks with `theme: alcf` in frontmatter follow the ALCF slide
+   template (ALCF-Template_MASTER): white content slides with a blue
+   bar down the left edge, black headlines, blue subtitles, and the
+   DOE + Argonne/ALCF lockups at the foot of the slide, directly on
+   the ground as in the template. The title slide and section slides
+   (<Slide variant="dark">) sit on the template's navy instead, with
+   white text and the white lockups — the footer swaps sets with the
+   current slide. The ANL corner logo is swapped out for the footer.
+   Colours come from themes/alcf.css. */
+html[data-webtui-theme='alcf'] .deck-corner-logo {
+    display: none !important;
+}
+/* No corner logo, so no gutter to clear it. */
+html[data-webtui-theme='alcf']
+    [is-~='presentation']
+    [is-~='slide'][data-current]
+    .slide-inner {
+    --deck-logo-gutter: 0;
+}
+/* The template's blue left-edge bar, full height on every slide. */
+html[data-webtui-theme='alcf'] [is-~='presentation']::before {
+    content: '';
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 12px;
+    z-index: 6;
+    background: var(--alcf-blue);
+    pointer-events: none;
+}
+.alcf-footer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 1lh;
+    z-index: 5;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 0.5lh 2ch;
+    pointer-events: none;
+}
+.alcf-footer > span {
+    display: flex;
+    align-items: flex-end;
+}
+/* Lockup sizes come from the template's layouts, measured on the ink,
+   not the placed box (the placed images carry transparent padding):
+   Argonne + ALCF ink is 3.5% of the slide height, DOE ink 3.0%. They
+   are set in vh because the footer has to scale with the slide, and
+   lh does not — the slide font scales to the window while the root
+   line height barely moves. (An earlier cut used the placed-box
+   fractions, 5.9% / 3.6%, and came out cartoonishly large.) */
+html[data-webtui-theme='alcf'] .alcf-footer .alcf-footer-doe,
+html[data-webtui-theme='alcf'] .alcf-footer .alcf-footer-doe-dark {
+    height: 2.9vh;
+    width: auto;
+    margin-bottom: 0.06lh;
+}
+html[data-webtui-theme='alcf'] .alcf-footer .alcf-footer-anl,
+html[data-webtui-theme='alcf'] .alcf-footer .alcf-footer-anl-dark {
+    height: 3.4vh;
+    width: auto;
+}
+/* The white lockups are for the navy slides; the footer carries both
+   sets and shows the one that matches the current slide. */
+.alcf-footer .alcf-footer-doe-dark,
+.alcf-footer .alcf-footer-anl-dark {
+    display: none;
+}
+html[data-webtui-theme='alcf']:has(
+        [is-~='slide'][data-current]:is(#title-slide, [data-variant='dark'])
+    )
+    .alcf-footer
+    .alcf-footer-doe,
+html[data-webtui-theme='alcf']:has(
+        [is-~='slide'][data-current]:is(#title-slide, [data-variant='dark'])
+    )
+    .alcf-footer
+    .alcf-footer-anl {
+    display: none;
+}
+html[data-webtui-theme='alcf']:has(
+        [is-~='slide'][data-current]:is(#title-slide, [data-variant='dark'])
+    )
+    .alcf-footer
+    .alcf-footer-doe-dark,
+html[data-webtui-theme='alcf']:has(
+        [is-~='slide'][data-current]:is(#title-slide, [data-variant='dark'])
+    )
+    .alcf-footer
+    .alcf-footer-anl-dark {
+    display: block;
+}
+/* Clear the status bar (1rlh) plus the footer (0.5 + 1 + 0.5 rlh), as
+   with the DOE footer. */
+html[data-webtui-theme='alcf']
+    [is-~='presentation']
+    [is-~='slide']
+    .slide-inner {
+    bottom: 3rlh;
+}
+
+/* The navy slides: the title slide and the section slides share the
+   template's dark ground (#1d1651, sampled #1c164e in the editor) with
+   white text and the sky-blue subtitle colour. Variables the slides
+   resolve locally are restated here for the same reason as in the DOE
+   block: derived vars resolve where they are declared (on <html>), so
+   they keep the light values unless restated. */
+html[data-webtui-theme='alcf'] :is(#title-slide, [data-variant='dark']) {
+    --background0: var(--alcf-navy);
+    --background1: oklch(from #292361 l c h);
+    --background2: oklch(from #352d75 l c h);
+    --background3: oklch(from #463d8f l c h);
+    --foreground0: oklch(from #ffffff l c h);
+    --foreground1: oklch(from #edeef7 l c h);
+    --foreground2: oklch(from #c9ccf0 l c h);
+    --foreground3: oklch(from #8fa0ff l c h);
+    --text: var(--foreground1);
+    --base: var(--background0);
+    --mantle: var(--background1);
+    --crust: var(--background2);
+    --code-bg: var(--background1);
+    --code-fg: var(--foreground2);
+    --callout-color: var(--foreground2);
+    --url: var(--alcf-sky);
+    /* Inline code chips: the dark-theme values (see custom-dark). */
+    --chip-l: 0.84;
+    --chip-fill-l: 0.84;
+    --chip-fill-a: 0.12;
+    --h1: var(--foreground0);
+    --h2: var(--foreground0);
+    --h3: var(--foreground0);
+    --h4: var(--foreground0);
+    --h5: var(--foreground0);
+    --h6: var(--foreground0);
+    color: var(--foreground1);
+    background-color: var(--background0);
+}
+/* Template cover: a large bold white title top-left on the plain navy,
+   the tagline right under it, then the name block below. The deck's
+   title-slide markup differs, so this only sizes and positions. */
+html[data-webtui-theme='alcf'] #title-slide .slide-inner {
+    justify-content: flex-start;
+    padding-block-start: 2lh;
+}
+html[data-webtui-theme='alcf'] #title-slide h1 {
+    max-inline-size: 32ch;
+    font-size: 1.5lh;
+    font-weight: 700;
+    letter-spacing: -0.02ch;
+    line-height: 1.1;
+    margin-block-end: 0;
+}
+html[data-webtui-theme='alcf'] #title-slide h1 * {
+    font-weight: inherit;
+}
+html[data-webtui-theme='alcf'] #title-slide .title-slide-thesis {
+    margin-block-start: 0.25lh;
+    font-style: normal;
+    color: var(--alcf-sky);
+}
+html[data-webtui-theme='alcf'] #title-slide .title-slide-thesis + p,
+html[data-webtui-theme='alcf'] #title-slide h1 + p:not(.title-slide-thesis) {
+    margin-block-start: 2lh;
+}
+html[data-webtui-theme='alcf'] #title-slide :is(em, i) {
+    font-style: normal;
+}
+/* Code on the navy slides: every token already carries the
+   Vim/Kitty dark colours as --shiki-custom-dark, so switch to those.
+   No extra HTML. */
+html[data-webtui-theme='alcf']
+    :is(#title-slide, [data-variant='dark'])
+    .astro-code
+    span:not(.line) {
+    color: var(--shiki-custom-dark) !important;
+    font-style: var(--shiki-custom-dark-font-style) !important;
+    font-weight: var(--shiki-custom-dark-font-weight) !important;
+    text-decoration: var(--shiki-custom-dark-text-decoration) !important;
+}
+/* QR SVGs resolve to black as <img>; invert them on the navy slides. */
+html[data-webtui-theme='alcf']
+    :is(#title-slide, [data-variant='dark'])
+    :is(.title-slide-qr, .thanks-qr)
+    img {
+    filter: invert(1);
+}
+/* Print: the bar stays (it is slide-independent), but the fixed
+   footer is replaced by the per-slide footer below — the fixed one
+   can only carry one lockup set for the whole document. */
+@media print {
+    .alcf-footer {
+        display: none !important;
+    }
+}
+body.slides-print-mode .alcf-footer {
+    display: none !important;
+}
+/* Per-slide print footer, ALCF: DOE lockup bottom-left, Argonne + ALCF
+   lockup bottom-right, at the fixed footer's vh sizes and offsets.
+   The navy slides (title + dark variants) take the on-dark art,
+   resolved from the slide itself rather than the current slide.
+   Background layers are only fetched in print contexts, and
+   print-color-adjust keeps them printing with background graphics
+   off. Duplicated under .slides-print-mode like the rest of the
+   print layout. */
+@media print {
+    html[data-webtui-theme='alcf'] [is-~='slide']::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image:
+            url('/alcf-template/doe-lockup.png'),
+            url('/alcf-template/argonne-alcf-lockup.png');
+        background-position:
+            left 2ch bottom 1.5lh,
+            right 2ch bottom 1.5lh;
+        background-size:
+            auto 2.9vh,
+            auto 3.4vh;
+        background-repeat: no-repeat;
+        pointer-events: none;
+        z-index: 5;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+    html[data-webtui-theme='alcf']
+        [is-~='slide']:is(#title-slide, [data-variant='dark'])::before {
+        background-image:
+            url('/alcf-template/doe-lockup-on-dark.png'),
+            url('/alcf-template/argonne-alcf-lockup-on-dark.png');
+    }
+}
+html[data-webtui-theme='alcf'] body.slides-print-mode [is-~='slide']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        url('/alcf-template/doe-lockup.png'),
+        url('/alcf-template/argonne-alcf-lockup.png');
+    background-position:
+        left 2ch bottom 1.5lh,
+        right 2ch bottom 1.5lh;
+    background-size:
+        auto 2.9vh,
+        auto 3.4vh;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    z-index: 5;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+}
+html[data-webtui-theme='alcf']
+    body.slides-print-mode
+    [is-~='slide']:is(#title-slide, [data-variant='dark'])::before {
+    background-image:
+        url('/alcf-template/doe-lockup-on-dark.png'),
+        url('/alcf-template/argonne-alcf-lockup-on-dark.png');
+}
+
+/* The branded footers follow the live theme, not the deck's pin: both
+   footers are rendered on branded decks (see Presentation.astro) and
+   only the live theme's shows. The pin only chooses the theme a deck
+   opens in; the rest of the chrome above is keyed to the live theme
+   for the same reason. */
+html:not([data-webtui-theme='doe']) .doe-footer {
+    display: none !important;
+}
+html:not([data-webtui-theme='alcf']) .alcf-footer {
+    display: none !important;
+}
+
+/* Every deck uses the same touch navigation. Keep theme chrome above its
+   taller mobile bar while preserving each theme's existing footer gap. */
+@media screen and (max-width: 768px) {
+    [data-deck-theme='pytorch'] [is-~='slide']:not(#title-slide) .slide-inner {
+        bottom: 44px;
+    }
+    .deck-corner-logo {
+        bottom: calc(44px + 0.5lh) !important;
+    }
+    .doe-footer,
+    .alcf-footer {
+        bottom: 44px;
+    }
+    html[data-webtui-theme='doe']
+        [is-~='presentation']
+        [is-~='slide']
+        .slide-inner {
+        bottom: calc(44px + 3rlh);
+    }
+    html[data-webtui-theme='alcf']
+        [is-~='presentation']
+        [is-~='slide']
+        .slide-inner {
+        bottom: calc(44px + 2rlh);
+    }
+}
+
+/* PyTorch PDF branding repeats on each slide, with space for captions. */
+@media print {
+    [data-deck-theme='pytorch'] .deck-corner-logo,
+    [data-deck-theme='pytorch'] .pytorch-footer {
+        display: none !important;
+    }
+    [data-deck-theme='pytorch'] [is-~='slide']::before {
+        content: '';
+        position: absolute;
+        right: 18px;
+        bottom: 10px;
+        /* Argonne | ALCF lockup (185px) + 16px gap + PyTorch lockup (96px). */
+        width: 297px;
+        height: 51px;
+        background:
+            url('/anl-logos/anl-alcf-lockup-light.svg') left center / 185px auto
+                no-repeat,
+            url('/pytorch-template/pytorchcon-na26-black.svg') right center /
+                96px 51px no-repeat;
+        z-index: 100;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+    /* Title slide already carries the Argonne logo bottom-left. */
+    [data-deck-theme='pytorch'] #title-slide::before {
+        background: url('/pytorch-template/pytorchcon-na26-black.svg') right
+            center / 96px 51px no-repeat;
+    }
+    [data-deck-theme='pytorch'] #title-slide .title-wave {
+        z-index: 0;
+    }
+    [data-deck-theme='pytorch'] #title-slide .slide-inner > :not(.title-wave) {
+        position: relative;
+        z-index: 1;
+    }
+    [data-deck-theme='pytorch'] #title-slide .title-slide-qr {
+        position: absolute !important;
+    }
+    [data-deck-theme='pytorch'] #title-slide .slide-inner {
+        max-width: 100% !important;
+    }
+    [data-deck-theme='pytorch'] #title-slide,
+    [data-deck-theme='pytorch'] #title-slide * {
+        box-shadow: none !important;
+    }
+    /* Print uses zero-blur shadow layers: Chrome writes a blurred
+       text-shadow as a grayscale soft-mask image, which Apple's PDFKit
+       (Preview, Quick Look) draws as a dark box behind every line. Offset
+       copies stay vector text and render the same in every viewer. */
+    [data-deck-theme='pytorch'] #title-slide .slide-inner {
+        text-shadow:
+            0 1px 0 rgb(0 0 0 / 0.3),
+            0 2px 0 rgb(0 0 0 / 0.2),
+            0 3px 0 rgb(0 0 0 / 0.1) !important;
+    }
+    [data-deck-theme='pytorch'] #title-slide .title-slide-qr span {
+        text-shadow: none !important;
+    }
+    [data-deck-theme='pytorch'] #title-slide .title-slide-qr span {
+        background: transparent;
+    }
+}
+
+@media print {
+    [data-deck-theme='pytorch'] [is-~='slide'] {
+        box-sizing: border-box !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+}

@@ -1,0 +1,156 @@
+---
+import { getCollection } from 'astro:content'
+
+const docs = await getCollection('docs')
+const posts = docs
+    .filter((doc) => doc.id.startsWith('posts/'))
+    .filter((doc) => !doc.data.draft)
+    .filter((doc) => doc.data.date)
+    .sort((a, b) => {
+        const da = a.data.date ? new Date(a.data.date).getTime() : 0
+        const db = b.data.date ? new Date(b.data.date).getTime() : 0
+        return db - da
+    })
+    .slice(0, 20)
+
+function formatDate(date: Date): string {
+    const y = String(date.getFullYear()).slice(-2)
+    const m = String(date.getMonth() + 1).padStart(2, '0')
+    return `${y}/${m}`
+}
+
+function stripEmoji(text: string): string {
+    return text.replace(
+        /^[\p{Emoji_Presentation}\p{Extended_Pictographic}️‍]+\s*/gu,
+        '',
+    )
+}
+---
+
+<column
+    box-="square"
+    pad-="2 1"
+    gap-="0"
+    class="posts-widget"
+    tabindex="-1"
+    data-widget-card>
+    <span is-="badge" variant-="blue" class="pw-title"
+        >&#xf02d; <a href="/posts" class="widget-link"><u>p</u>osts</a></span
+    >
+    <column gap-="0" class="pw-list">
+        {
+            posts.map((post) => (
+                <a href={`/${post.id}`} class="pw-item">
+                    <span class="pw-date">
+                        {post.data.date
+                            ? formatDate(new Date(post.data.date))
+                            : ''}
+                    </span>
+                    <span class="pw-name">{stripEmoji(post.data.title)}</span>
+                </a>
+            ))
+        }
+    </column>
+</column>
+
+<style>
+    .posts-widget {
+        --widget-accent: var(--green);
+        gap: 1lh;
+        overflow: hidden;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .pw-title {
+        background-image: none;
+        --badge-text: none;
+        --badge-color: none;
+        --color: var(--widget-accent);
+        color: var(--color);
+        background-color: oklch(
+            from var(--color) calc(l * var(--oklch-scale, 0.85)) c h / 0.1
+        );
+        a {
+            color: var(--color);
+            font-weight: bold;
+        }
+    }
+
+    .pw-list {
+        gap: 0;
+        /* Rows need breathing room on touch: the 0.25lh pitch read as
+           cramped on phones. 0.45lh lands near 28px, short of the last.fm
+           list's 32px but comfortable to tap. */
+        row-gap: 0.65lh;
+        flex: 1;
+        overflow-x: hidden;
+        overflow-y: auto;
+        min-height: 0;
+        scrollbar-width: thin;
+        scrollbar-color: var(--foreground2) transparent;
+        scrollbar-gutter: stable;
+        margin-block-start: -0.5lh;
+    }
+
+    .pw-item {
+        display: flex;
+        gap: 1ch;
+        align-items: baseline;
+        text-decoration: none;
+        color: var(--foreground1);
+        white-space: nowrap;
+        flex-shrink: 0;
+        overflow: hidden;
+        min-width: 0;
+        padding: 0 0.5ch;
+        margin-inline: -0.5ch;
+        border-radius: 2px;
+
+        &:hover {
+            color: var(--background0);
+            background: var(--widget-accent) !important;
+            .pw-date {
+                color: color-mix(
+                    in srgb,
+                    var(--background0) 65%,
+                    var(--widget-accent)
+                );
+            }
+        }
+
+        &:nth-child(even) {
+            background: color-mix(in srgb, var(--foreground0) 4%, transparent);
+        }
+    }
+
+    /* On touch pointers the flush one-line rows (~19-22px) fall under the
+       WCAG 24px tap-target minimum. Grow them only for coarse pointers so
+       desktop keeps its dense TUI listing; center the content in the taller
+       box. lh keeps the target scaling with the font. */
+    @media (pointer: coarse) {
+        .pw-item {
+            min-height: 2lh;
+            padding-block: 0.22lh;
+            align-items: center;
+        }
+    }
+
+    .pw-date {
+        color: var(--foreground2);
+        flex-shrink: 0;
+        /* Date format is YY/MM (5 chars). Pin the column to the glyph
+           width so the title starts immediately after with a single
+           1ch gap from .pw-item — no extra trailing padding inside the
+           date cell. */
+        width: 5ch;
+    }
+
+    .pw-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+    }
+</style>

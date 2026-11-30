@@ -1,0 +1,589 @@
+---
+import Filter from '@/components/Filter.astro'
+// import favicon from '@/assets/favicon.svg'
+
+const url = Astro.url
+
+let isOn:
+    | 'docs'
+    | 'showcase'
+    | 'posts'
+    | 'talks'
+    | 'projects'
+    | 'about'
+    | 'ideas'
+    | 'more'
+    | 'home' = 'docs'
+
+if (url.pathname.startsWith('/posts')) {
+    isOn = 'posts'
+}
+
+if (url.pathname.startsWith('/showcase')) {
+    isOn = 'showcase'
+}
+
+if (url.pathname.startsWith('/talks')) {
+    isOn = 'talks'
+}
+
+if (url.pathname.startsWith('/projects')) {
+    isOn = 'projects'
+}
+
+if (url.pathname.startsWith('/about')) {
+    isOn = 'about'
+}
+
+if (url.pathname.startsWith('/ideas')) {
+    isOn = 'ideas'
+}
+
+if (url.pathname.startsWith('/more')) {
+    isOn = 'more'
+}
+
+if (url.pathname.startsWith('/webtui') || url.pathname.startsWith('/start')) {
+    isOn = 'docs'
+}
+
+if (url.pathname === '/') {
+    isOn = 'home'
+}
+---
+
+<nav id="top-navbar" box-="square">
+    <!--                                                                                 -->
+    <span
+        ><a href="/" id="home-link"
+            ><span class="keyhint">[</span><span>&#xef85;</span><span
+                class="keyhint">]</span
+            ></a
+        ></span
+    >
+    <row id="links">
+        <span id="wages">
+            <a href="/posts" class="nav-link" data-active={isOn === 'posts'}
+                ><u>p</u>osts</a
+            >
+            <a href="/talks" class="nav-link" data-active={isOn === 'talks'}
+                ><u>t</u>alks</a
+            >
+            <a href="/landing" class="nav-link" data-active={isOn === 'more'}
+                ><u>m</u>ore</a
+            >
+        </span>
+        <!-- <span id="wages"> -->
+        <!--     <a href="/posts" class="nav-link" data-active={isOn === 'posts'} -->
+        <!--         >&#xf044; <u>p</u>osts</a -->
+        <!--     > -->
+        <!--     <a href="/talks" class="nav-link" data-active={isOn === 'talks'} -->
+        <!--         >&#xf0428; <u>t</u>alks</a -->
+        <!--     > -->
+        <!--     <a href="/landing" class="nav-link" data-active={isOn === 'more'} -->
+        <!--         >&#xefa8; <u>m</u>ore</a -->
+        <!--     > -->
+        <!-- </span> -->
+        <button id="theme-button" size-="small"> </button>
+        <a
+            id="github-button"
+            href="https://github.com/saforem2/samf.sh"
+            target="_blank"
+            size-="small"></a
+        >
+        <a id="rss-button" href="/rss.xml" target="_blank" size-="small"> </a>
+        <button id="search-button" size-="small">&#xea6d;</button>
+    </row>
+    <details id="nav-dropdown">
+        <summary>&#xf0c9;</summary>
+        <div class="nav-dropdown-content">
+            <a href="/">&#xef85; home</a>
+            <a href="/posts">&#xf044; posts</a>
+            <a href="/talks">&#xf0428; talks</a>
+            <a href="/landing">&#xefa8; more</a>
+            <a href="https://github.com/saforem2/samf.sh" target="_blank"
+                >&#xe65b; github</a
+            >
+            <a href="/rss.xml" target="_blank">&#xf09e; rss</a>
+            <button id="theme-button-mobile">&#xe22b; theme</button>
+        </div>
+    </details>
+</nav>
+<Filter />
+
+<style>
+    nav {
+        display: flex;
+        flex-direction: row;
+        justify-content: space-between;
+        gap: 1ch;
+        padding-inline: 2ch;
+        /* padding: 1lh 2ch; */
+        container-type: inline-size;
+        container-name: navbar;
+        white-space: nowrap;
+        max-width: 100%;
+        min-width: 0;
+        z-index: 10;
+
+        &:focus-within {
+            --box-border-color: var(--focus-region-border);
+        }
+
+        :is(a[href], button:not([disabled])) {
+            position: relative;
+            outline: none;
+        }
+
+        :is(a[href], button:not([disabled]))::after {
+            /*   ┃ ⦚ 𜰊 ︳  */
+            content: '';
+            position: absolute;
+            inset-inline-start: -1ch;
+            inset-block-start: 0;
+            color: transparent;
+            width: 1ch;
+            pointer-events: none;
+        }
+
+        :is(a[href], button:not([disabled])) {
+            transition:
+                background-color 100ms linear,
+                color 100ms linear,
+                box-shadow 100ms linear;
+        }
+
+        :is(a[href], button:not([disabled])):focus-visible,
+        :is(a[href], button:not([disabled]))[data-vim-focused='true']:focus {
+            background-color: var(--focus-bg-strong);
+            color: var(--focus-fg);
+            /* box-shadow: */
+            /*     inset var(--focus-rail-size) 0 0 0 var(--focus-marker), */
+            /*     inset 0 0 0 1px var(--focus-border); */
+            /* outline: 1px solid var(--focus-border); */
+            /* border-left: 2px solid var(--accent); */
+            text-decoration: none;
+        }
+
+        :is(a[href], button:not([disabled])):focus-visible::after,
+        :is(
+                a[href],
+                button:not([disabled])
+            )[data-vim-focused='true']:focus::after {
+            color: var(--focus-marker);
+        }
+
+        :is(a[href], button:not([disabled])):hover {
+            background-color: var(--focus-hover-bg);
+        }
+
+        #home-link {
+            display: inline-flex;
+            align-items: center;
+            text-decoration: none;
+            -moz-osx-font-smoothing: grayscale;
+            -webkit-font-smoothing: subpixel-antialiased;
+            font-weight: var(--font-weight-bold);
+            color: var(--foreground1);
+            gap: 1ch;
+            img {
+                display: block;
+            }
+
+            &:hover {
+                text-decoration: underline;
+            }
+        }
+    }
+
+    nav > span {
+        flex: 0 0 auto;
+        width: min-content;
+    }
+
+    /* #links { */
+    /*     display: flow-root; */
+    /*     flex: 1 1 0; */
+    /*     margin-inline-start: 1ch; */
+    /*     min-width: 0; */
+    /*     max-width: 100%; */
+    /*     width: 0; */
+    /*     overflow-x: auto; */
+    /*     overflow-y: hidden; */
+    /* flex-wrap: nowrap; */
+    /* align-items: center; */
+    /* row-gap: 2ch; */
+    /* column-gap: 1lh; */
+    /* scrollbar-width: thin; */
+    /* justify-content: flex-end; */
+    /* align-content: center; */
+
+    #pages {
+        display: inline-flex;
+        gap: 2ch;
+    }
+
+    #links {
+        color: var(--foreground1);
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 1ch;
+        margin-inline-start: 1ch;
+        min-width: 0;
+        max-width: 100%;
+        flex: 1;
+        overflow-x: auto;
+        overflow-y: hidden;
+        gap: 2ch;
+        justify-content: flex-end;
+
+        :is(a, button) {
+            flex: 0 0 auto;
+        }
+
+        a {
+            display: inline-flex;
+            /* gap: 1ch; */
+            /* margin-inline: 1ch; */
+            text-decoration: none;
+            color: var(--foreground2);
+
+            &[data-active='true'] {
+                /* background-color: oklch( */
+                /*     from var(--accent) calc(l * var(--oklch-scale, 0.85)) c h / */
+                /*         0.1 */
+                /* ); */
+                /* font-weight: bold; */
+                color: var(--accent);
+                text-decoration: none;
+            }
+
+            &:hover {
+                text-decoration: underline;
+            }
+        }
+
+        & #home-link {
+            &:hover {
+                text-decoration: none;
+                background-color: oklch(
+                    from var(--blue) calc(l * var(--oklch-scale, 0.85)) c h /
+                        0.1
+                );
+                color: var(--blue);
+            }
+        }
+
+        #github-button {
+            display: inline-flex;
+            gap: 1ch;
+            margin-inline: 0;
+            padding-inline: 1ch;
+            color: var(--foreground1);
+            text-decoration: none;
+            background-color: oklch(
+                from var(--foreground0) calc(l * var(--oklch-scale, 0.85)) c h /
+                    0.1
+            );
+
+            &:hover {
+                background-color: oklch(
+                    from var(--purple) calc(l * var(--oklch-scale, 0.85)) c h /
+                        0.1
+                );
+                color: var(--purple);
+                text-decoration: none;
+            }
+        }
+
+        #rss-button {
+            display: inline-flex;
+            gap: 1ch;
+            margin-inline: 0;
+            padding-inline: 1ch;
+            color: var(--foreground1);
+            text-decoration: none;
+            background-color: oklch(
+                from var(--foreground0) calc(l * var(--oklch-scale, 0.85)) c h /
+                    0.1
+            );
+
+            &:hover {
+                background-color: oklch(
+                    from var(--orange) calc(l * var(--oklch-scale, 0.85)) c h /
+                        0.1
+                );
+                color: var(--orange);
+                text-decoration: none;
+            }
+        }
+
+        #theme-button {
+            display: inline-flex;
+            gap: 1ch;
+            color: var(--foreground1);
+            background-color: oklch(
+                from var(--foreground0) calc(l * var(--oklch-scale, 0.85)) c h /
+                    0.1
+            );
+
+            &:hover {
+                background-color: oklch(
+                    from var(--blue) calc(l * var(--oklch-scale, 0.85)) c h /
+                        0.1
+                );
+                color: var(--blue);
+            }
+        }
+        #search-button {
+            display: inline-flex;
+            gap: 1ch;
+            background-color: var(--foreground0);
+
+            &:hover {
+                background-color: oklch(
+                    from var(--green) calc(l * var(--oklch-scale, 0.85)) c h /
+                        0.1
+                );
+                color: var(--green);
+            }
+        }
+    }
+
+    @media (max-width: 84ch) {
+        #links {
+            gap: 1ch;
+
+            a {
+                background-color: var(--background1);
+                padding: 0 1ch;
+                /* span:last-of-type { */
+                /*     display: none; */
+                /* } */
+            }
+
+            #github-button,
+            #rss-button,
+            #theme-button {
+                padding: 0 1ch;
+            }
+        }
+    }
+
+    @media (max-width: 54ch) {
+        nav {
+            align-items: normal;
+            gap: 10px;
+        }
+        #search-button span:last-of-type,
+        #theme-button span:last-of-type {
+            display: none;
+        }
+    }
+
+    #nav-dropdown {
+        display: none;
+    }
+
+    #wages {
+        display: flex;
+        gap: 2ch;
+    }
+
+    .nav-link {
+        display: inline;
+        text-decoration: none;
+        color: var(--foreground1);
+
+        u {
+            /* font-weight: bold; */
+            text-decoration: none !important;
+            /* text-decoration: underline; */
+            /* text-decoration-color: var(--foreground0); */
+            /* text-decoration-thickness: 2pt; */
+        }
+    }
+    .nav-link u::before {
+        content: '[';
+    }
+    .nav-link u::after {
+        content: ']';
+    }
+
+    @media (max-width: 768px) {
+        #links {
+            display: none;
+        }
+
+        #nav-dropdown {
+            display: block;
+
+            > summary {
+                list-style: none;
+                cursor: pointer;
+                padding: 0 1ch;
+
+                &::-webkit-details-marker {
+                    display: none;
+                }
+            }
+
+            .nav-dropdown-content {
+                position: absolute;
+                right: 1ch;
+                top: 100%;
+                z-index: 200;
+                display: flex;
+                flex-direction: column;
+                background: var(--background0);
+                border: 1px solid var(--foreground2);
+                box-shadow: 2px 2px 0 0 var(--foreground2);
+                min-width: 20ch;
+
+                a,
+                button {
+                    all: unset;
+                    display: block;
+                    padding: 0.5lh 2ch;
+                    color: var(--foreground1);
+                    cursor: pointer;
+                    box-sizing: border-box;
+                    width: 100%;
+
+                    &:hover {
+                        background: var(--background1);
+                    }
+                }
+            }
+        }
+
+        nav {
+            position: relative;
+        }
+    }
+</style>
+
+<script>
+    import { isUserTyping } from '@/utils/vim'
+
+    const searchDialog = document.getElementById(
+        'search-dialog',
+    ) as HTMLDialogElement
+    const themeDialog = document.getElementById(
+        'theme-dialog',
+    ) as HTMLDialogElement
+
+    const root = document.documentElement
+    const themeStorageKey = 'webtui-theme'
+    const themeDropdowns = Array.from(
+        document.querySelectorAll('[data-theme-dropdown="true"]'),
+    ) as HTMLElement[]
+    const themeButtons = Array.from(
+        document.querySelectorAll('[data-theme-option]'),
+    ) as HTMLButtonElement[]
+
+    const setTheme = (theme: string) => {
+        if (root.getAttribute('data-webtui-theme') !== theme) {
+            root.setAttribute('data-webtui-theme', theme)
+        }
+
+        themeDropdowns.forEach((dropdown) => {
+            if (dropdown.getAttribute('data-value') !== theme) {
+                dropdown.setAttribute('data-value', theme)
+            }
+        })
+
+        themeButtons.forEach((button) => {
+            const value = button.getAttribute('data-theme-option')
+            const isActive = value === theme
+            button.setAttribute('aria-selected', String(isActive))
+            button.setAttribute('variant-', 'background1')
+            button.setAttribute('data-active', String(isActive))
+        })
+
+        localStorage.setItem(themeStorageKey, theme)
+    }
+
+    const storedTheme = localStorage.getItem(themeStorageKey)
+    if (storedTheme) {
+        setTheme(storedTheme)
+    } else {
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
+            .matches
+            ? 'custom-dark'
+            : 'custom-light'
+        setTheme(systemTheme)
+    }
+
+    themeDropdowns.forEach((dropdown) => {
+        new MutationObserver(() => {
+            const value = dropdown.getAttribute('data-value')
+            if (value && root.getAttribute('data-webtui-theme') !== value) {
+                setTheme(value)
+            }
+        }).observe(dropdown, {
+            attributes: true,
+            attributeFilter: ['data-value'],
+        })
+    })
+
+    themeButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            const value = button.getAttribute('data-theme-option')
+            if (!value) return
+            setTheme(value)
+            themeDialog.close()
+        })
+    })
+
+    const focusThemeOption = () => {
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                const active = themeDialog.querySelector(
+                    '.theme-option[aria-selected="true"]',
+                ) as HTMLElement | null
+                ;(active ?? themeDialog.querySelector('.theme-option'))?.focus()
+            })
+        })
+    }
+
+    document.getElementById('theme-button')?.addEventListener('click', () => {
+        themeDialog.showModal()
+        focusThemeOption()
+    })
+
+    document
+        .getElementById('theme-button-mobile')
+        ?.addEventListener('click', () => {
+            themeDialog.showModal()
+            focusThemeOption()
+        })
+
+    document.getElementById('search-button')?.addEventListener('click', () => {
+        searchDialog.showModal()
+    })
+
+    const navShortcuts: Record<string, string> = {
+        p: '/posts',
+        t: '/talks',
+        m: '/landing',
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (isUserTyping()) return
+
+        if (e.key === '/') {
+            e.preventDefault()
+            searchDialog.showModal()
+            return
+        }
+
+        if (e.defaultPrevented) return
+        const href = navShortcuts[e.key]
+        if (href) {
+            e.preventDefault()
+            window.location.href = href
+        }
+    })
+</script>

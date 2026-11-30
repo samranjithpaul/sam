@@ -1,0 +1,579 @@
+import { defineConfig } from 'astro/config'
+import mdx from '@astrojs/mdx'
+import sitemap from '@astrojs/sitemap'
+import { rehypeHeadingIds } from '@astrojs/markdown-remark'
+import { visit } from 'unist-util-visit'
+import remarkMath from 'remark-math'
+import rehypeKatex from 'rehype-katex'
+import remarkSlides from './src/utils/remark-slides.mjs'
+import rehypeTaskListInteractive from './src/utils/rehype-task-list-interactive.mjs'
+import rehypeNotebookCells from './src/utils/rehype-notebook-cells.mjs'
+import { rehypeAnsi } from './src/utils/rehype-ansi.mjs'
+// import Catppuccin from 'tm-themes/themes/catppuccin-mocha'
+// import { getSingletonHighlighter } from 'shiki'
+
+// type LineHighlight = 'add' | 'remove' | 'change'
+//
+// interface Props {
+//     code: string
+//     lang?: 'html' | 'css'
+//     file?: {
+//         name: string
+//         icon: [string, string] | string
+//     }
+//     highlights?: [number, LineHighlight][]
+//     withShadow?: boolean
+// }
+//
+// const {
+//     code,
+//     highlights,
+//     lang = 'html',
+//     file,
+//     withShadow = false,
+//     ...props
+// } = Astro.props
+//
+// const highlighter = await getSingletonHighlighter({
+//     themes: ['catppuccin-mocha'],
+//     langs: ['html', 'css'],
+// })
+// const tokens = highlighter.codeToTokens(code, {
+//     lang,
+//     theme: 'catppuccin-mocha',
+// })
+
+import { createHighlighter } from 'shiki'
+import { createCssVariablesTheme } from 'shiki'
+import { customDarkTheme, customLightTheme } from './src/shiki-themes.mjs'
+
+// The default light/dark slots use the site's Vim/Kitty palette-matched
+// themes. They replace min-light and one-dark-pro in place, so the number of
+// registered themes (and per-token CSS variables) stays the same.
+
+const oneLight = createCssVariablesTheme({
+    name: 'one-light',
+    variablePrefix: '--shiki',
+    variableDefaults: {},
+    fontStyle: true,
+})
+
+const catpuccinMocha = createCssVariablesTheme({
+    name: 'css-variables',
+    variablePrefix: '--shiki-',
+    variableDefaults: {},
+    fontStyle: true,
+})
+const highlighter = await createHighlighter({
+    themes: [oneLight, catpuccinMocha],
+})
+
+// import oneLight from 'shiki/themes/one-light.json'
+
+const indexableElements = [
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'h5',
+    'h6',
+    'blockquote',
+    'pre',
+    'li',
+    'p',
+    'a',
+    'div',
+    'details',
+    'summary',
+    'flex-container',
+    'column',
+    'flex',
+]
+
+const calloutTypeAliases = {
+    note: 'note',
+    abstract: 'note',
+    summary: 'note',
+    info: 'tip',
+    tip: 'tip',
+    hint: 'tip',
+    important: 'important',
+    todo: 'important',
+    warning: 'warning',
+    caution: 'warning',
+    attention: 'warning',
+    error: 'error',
+    danger: 'error',
+    failure: 'error',
+    fail: 'error',
+    bug: 'error',
+    success: 'success',
+    question: 'note',
+}
+
+const calloutTitleByType = {
+    note: 'Note',
+    tip: 'Tip',
+    important: 'Important',
+    warning: 'Warning',
+    error: 'Error',
+    success: 'Success',
+}
+
+// [!TYPE] marker, with optional `|flag` modifiers inside the brackets
+// (e.g. `[!IMPORTANT|inline]`) and the usual trailing `+`/`-` fold state.
+//   [1] type   [2] pipe-separated flags (or undefined)   [3] +/-   [4] rest
+const calloutMarkerPattern =
+    /^\s*\[!([a-zA-Z]+)((?:\|[a-zA-Z-]+)*)\]([+-])?\s*(.*)$/
+
+const toTitleCase = (value) =>
+    value.length > 0 ? `${value[0].toUpperCase()}${value.slice(1)}` : value
+
+const rehypeGitHubCallouts = () => {
+    // @ts-expect-error doesn't matter
+    return (tree) => {
+        visit(tree, 'element', (node, index, parent) => {
+            if (!parent || typeof index !== 'number') return
+            if (node.tagName !== 'blockquote') return
+
+            const paragraphIndex = node.children.findIndex(
+                (child) => child.type === 'element' && child.tagName === 'p',
+            )
+
+            if (paragraphIndex < 0) return
+
+            const paragraph = node.children[paragraphIndex]
+            const firstTextNode = paragraph.children.find(
+                (child) => child.type === 'text',
+            )
+
+            if (!firstTextNode || typeof firstTextNode.value !== 'string') {
+                return
+            }
+
+            const [firstLine, ...remainingLines] =
+                firstTextNode.value.split('\n')
+            const markerMatch = firstLine.match(calloutMarkerPattern)
+            if (!markerMatch) return
+
+            const rawType = markerMatch[1].toLowerCase()
+            const calloutType = calloutTypeAliases[rawType] ?? rawType
+            // Flags after the type, e.g. `[!NOTE|inline]` → ['inline'].
+            const calloutFlags = (markerMatch[2] || '')
+                .split('|')
+                .map((f) => f.trim().toLowerCase())
+                .filter(Boolean)
+            const calloutTitle = markerMatch[4]?.trim()
+            const isInline = calloutFlags.includes('inline')
+            // Inline callouts show ONLY the title/body — suppress the auto
+            // type-label fallback ("Important", "Note", …) so a bare
+            // `[!TYPE|inline] …` doesn't prepend the type name. A normal
+            // callout still gets the type label when no explicit title.
+            // Suppress the type-label fallback when the title's text head is
+            // empty but markup follows (`> [!TIP] <span>…</span>`), or the
+            // summary would read "Tip" immediately followed by the real title.
+            // titleTailNodes is computed just below; recompute the predicate
+            // here rather than reorder the existing code.
+            const hasTitleMarkupOnly =
+                !calloutTitle &&
+                markerMatch[4] !== undefined &&
+                firstTextNode.value.split('\n').length === 1 &&
+                paragraph.children.indexOf(firstTextNode) <
+                    paragraph.children.length - 1
+            const summaryText = isInline
+                ? calloutTitle || ''
+                : calloutTitle ||
+                  (hasTitleMarkupOnly
+                      ? ''
+                      : calloutTitleByType[calloutType] || toTitleCase(rawType))
+
+            // Rich titles: `> [!TIP] Using your own \`conda\`` or
+            // `> [!TIP] <span>…</span>`.
+            //
+            // remark parses the title's markup into sibling nodes BEFORE this
+            // plugin runs, so markerMatch[4] only captures the plain-text head
+            // and everything from the first tag onward was silently dropped
+            // ("Using your own `conda`" rendered as "Using your own"; a title
+            // that STARTS with markup rendered as the bare type label).
+            //
+            // The title runs to the END OF THE MARKER LINE, not the end of
+            // the paragraph. With no blank `>` separator the body lives in the
+            // SAME paragraph, so walk the siblings and stop at the first text
+            // node containing a newline — that is where the body starts.
+            // Splitting there keeps the body out of the <summary> and leaves
+            // the remainder as the callout body.
+            //
+            // Deliberately NOT recursive: this hoists the marker paragraph's
+            // direct inline children only, which is what a title is.
+            const markerNodeIndex = paragraph.children.indexOf(firstTextNode)
+            const titleTailNodes = []
+            let bodyStartIndex = -1
+            if (markerMatch[4] !== undefined && remainingLines.length === 0) {
+                for (
+                    let i = markerNodeIndex + 1;
+                    i < paragraph.children.length;
+                    i++
+                ) {
+                    const child = paragraph.children[i]
+                    if (
+                        child.type === 'text' &&
+                        typeof child.value === 'string' &&
+                        child.value.includes('\n')
+                    ) {
+                        // Title keeps the head of this node (up to the
+                        // newline); the tail becomes the body's first text.
+                        const nl = child.value.indexOf('\n')
+                        const head = child.value.slice(0, nl)
+                        if (head)
+                            titleTailNodes.push({ type: 'text', value: head })
+                        child.value = child.value
+                            .slice(nl + 1)
+                            .replace(/^\s+/, '')
+                        bodyStartIndex = i
+                        break
+                    }
+                    titleTailNodes.push(child)
+                }
+                if (titleTailNodes.length > 0) {
+                    // Remove exactly the nodes that moved into the summary.
+                    const removeCount =
+                        (bodyStartIndex === -1
+                            ? paragraph.children.length
+                            : bodyStartIndex) -
+                        (markerNodeIndex + 1)
+                    paragraph.children.splice(markerNodeIndex + 1, removeCount)
+                }
+            }
+
+            // Three blockquote shapes we need to handle:
+            //   (a) `> [!NOTE] body on same line`    → single <p>, single text node
+            //   (b) `> [!NOTE]\n> body on next line` → single <p>, body in
+            //       following children of THAT paragraph
+            //   (c) `> [!NOTE]\n>\n> body in next paragraph` (blank `>` line)
+            //       → TWO <p>s — marker paragraph + body paragraph
+            //
+            // The original implementation only handled (a). For (b)/(c) the
+            // marker's first text node had no remaining lines, so the
+            // marker paragraph was deleted and the rest of the paragraph
+            // (case b) or the entire body paragraph (case c) was either
+            // dropped or stranded as a sibling of the marker text.
+            const remainingTextOnFirstLine = remainingLines
+                .join('\n')
+                .replace(/^\s+/, '')
+            const hasInlineBody = remainingTextOnFirstLine.trim().length > 0
+            const hasMoreSiblingsInMarkerParagraph =
+                paragraph.children.indexOf(firstTextNode) <
+                paragraph.children.length - 1
+            const markerParagraphHasBody =
+                hasInlineBody || hasMoreSiblingsInMarkerParagraph
+
+            if (hasInlineBody) {
+                // Case (a)/(b) inline tail — strip the marker line, keep
+                // the rest as the paragraph's leading text.
+                firstTextNode.value = remainingTextOnFirstLine
+            } else if (titleTailNodes.length > 0) {
+                // Title nodes were already spliced out above. Drop just the
+                // marker text node; whatever remains in this paragraph is
+                // body content and must stay.
+                paragraph.children.splice(markerNodeIndex, 1)
+                const next = paragraph.children[markerNodeIndex]
+                if (
+                    next &&
+                    next.type === 'text' &&
+                    typeof next.value === 'string'
+                ) {
+                    next.value = next.value.replace(/^\s+/, '')
+                }
+            } else if (hasMoreSiblingsInMarkerParagraph) {
+                // Case (b) where the marker is the only text on the first
+                // line but the paragraph has more inline content after
+                // (e.g. `> [!NOTE]\n> **bold** body`). Drop the marker
+                // text node, keep the rest of the paragraph intact.
+                paragraph.children.splice(
+                    paragraph.children.indexOf(firstTextNode),
+                    1,
+                )
+                // Trim a leading newline-text remnant if remark left one.
+                const next =
+                    paragraph.children[
+                        paragraph.children.indexOf(firstTextNode)
+                    ]
+                if (
+                    next &&
+                    next.type === 'text' &&
+                    typeof next.value === 'string'
+                ) {
+                    next.value = next.value.replace(/^\s+/, '')
+                }
+            }
+
+            // Drop the marker paragraph from the blockquote if it has no
+            // remaining body content (case c — body is in a separate <p>).
+            if (!markerParagraphHasBody || paragraph.children.length === 0) {
+                node.children.splice(paragraphIndex, 1)
+            }
+
+            const calloutClasses = ['callout', `callout-${calloutType}`]
+            if (calloutFlags.includes('inline'))
+                calloutClasses.push('callout-inline')
+            // `[!TIP|wide]` → break out of the prose-measure width cap and
+            // span the full article column (see .callout-wide in global.css).
+            // Slide-deck embeds also get this automatically via :has(), so the
+            // flag is only needed for wide non-slide callouts.
+            if (calloutFlags.includes('wide'))
+                calloutClasses.push('callout-wide')
+
+            const detailsNode = {
+                type: 'element',
+                tagName: 'details',
+                properties: {
+                    'is-': 'accordion',
+                    className: calloutClasses,
+                    'data-callout': calloutType,
+                },
+                children: [
+                    {
+                        type: 'element',
+                        tagName: 'summary',
+                        properties: {},
+                        children: [
+                            ...(summaryText
+                                ? [
+                                      {
+                                          type: 'text',
+                                          // calloutTitle is trimmed, so a title
+                                          // whose text head is followed by
+                                          // markup ("The `Host *` trap") would
+                                          // render as "The<code>". Restore the
+                                          // single separating space.
+                                          value:
+                                              titleTailNodes.length > 0
+                                                  ? summaryText + ' '
+                                                  : summaryText,
+                                      },
+                                  ]
+                                : []),
+                            ...titleTailNodes,
+                        ],
+                    },
+                    ...node.children,
+                ],
+            }
+
+            // Inline callouts have no meaningful collapsed state (just a
+            // one-line title/link), so always render them open.
+            if (isInline) {
+                detailsNode.properties.open = true
+            }
+
+            if (markerMatch[3] === '+') {
+                detailsNode.properties.open = true
+            }
+
+            parent.children[index] = detailsNode
+        })
+    }
+}
+
+const rehypeMermaidClientSide = () => {
+    // @ts-expect-error doesn't matter
+    return (tree) => {
+        visit(tree, 'element', (node, index, parent) => {
+            if (!parent || typeof index !== 'number') return
+            if (node.tagName !== 'pre') return
+
+            const codeNode = node.children.find(
+                (child) => child.type === 'element' && child.tagName === 'code',
+            )
+            if (!codeNode) return
+
+            const classes = Array.isArray(codeNode.properties?.className)
+                ? codeNode.properties.className
+                : []
+            const lang =
+                codeNode.properties?.dataLanguage ??
+                classes
+                    .find(
+                        (cls) =>
+                            typeof cls === 'string' &&
+                            cls.startsWith('language-'),
+                    )
+                    ?.slice('language-'.length)
+
+            if (lang !== 'mermaid') return
+
+            const source = codeNode.children
+                .filter((child) => child.type === 'text')
+                .map((child) => child.value)
+                .join('')
+
+            parent.children[index] = {
+                type: 'element',
+                tagName: 'div',
+                properties: {
+                    className: ['mermaid'],
+                    'data-mermaid': source,
+                },
+                children: [{ type: 'text', value: source }],
+            }
+        })
+    }
+}
+
+const rehypeMarkdownTabIndex = () => {
+    // @ts-expect-error doesn't matter
+    return (tree) => {
+        visit(tree, 'element', (node) => {
+            if (indexableElements.includes(node.tagName)) {
+                node.properties.tabIndex = 0
+            }
+        })
+    }
+}
+
+// Propagate a `data-table-style` attribute from a wrapper element down to the
+// <table> it contains. Markdown pipe tables can't carry an inline attribute,
+// so wrapping one in `<div data-table-style="terminal"> … </div>` (with blank
+// lines so the pipe table still parses as markdown) is the only way to opt a
+// markdown table into the terminal ascii-box style. The CSS keys off the attr
+// being on the <table> itself, so copy it there.
+//
+// In the MDX pipeline the wrapper is an `mdxJsxFlowElement` (attrs live on
+// `node.attributes`), not a hast `element` (attrs on `node.properties`), so
+// handle both. The inner <table> is always a hast element by the time this
+// runs, so we set `properties` on it either way.
+const rehypePropagateTableStyle = () => {
+    // @ts-expect-error hast/mdast node typing not worth importing
+    return (tree) => {
+        const stampTables = (node, style) => {
+            visit(node, 'element', (child) => {
+                if (
+                    child.tagName === 'table' &&
+                    !child.properties.dataTableStyle
+                )
+                    child.properties.dataTableStyle = style
+            })
+        }
+        // hast <div data-table-style="…"> wrappers
+        visit(tree, 'element', (node) => {
+            const style = node.properties?.['dataTableStyle']
+            if (style && node.tagName !== 'table') stampTables(node, style)
+        })
+        // MDX <div data-table-style="…"> wrappers
+        visit(tree, 'mdxJsxFlowElement', (node) => {
+            const attr = (node.attributes || []).find(
+                (a) =>
+                    a.type === 'mdxJsxAttribute' &&
+                    a.name === 'data-table-style',
+            )
+            if (attr && typeof attr.value === 'string')
+                stampTables(node, attr.value)
+        })
+    }
+}
+
+// https://astro.build/config
+export default defineConfig({
+    devToolbar: { enabled: false },
+    site: 'https://samf.sh',
+    compressHTML: false,
+    markdown: {
+        // gfm: true is Astro's default, but stating it explicitly here
+        // because the Astro 6 / mdx 5 upgrade dropped footnotes from 31
+        // pages down to 2 -- GFM footnote syntax silently stopped being
+        // parsed once custom remarkPlugins were supplied.
+        gfm: true,
+        remarkPlugins: [remarkMath],
+        rehypePlugins: [
+            rehypeHeadingIds,
+            rehypeGitHubCallouts,
+            rehypeMarkdownTabIndex,
+            rehypePropagateTableStyle,
+            rehypeKatex,
+            rehypeMermaidClientSide,
+            rehypeTaskListInteractive,
+            rehypeNotebookCells,
+            rehypeAnsi,
+        ],
+        syntaxHighlight: {
+            type: 'shiki',
+            excludeLangs: ['mermaid', 'math', 'logs'],
+        },
+        shikiConfig: {
+            wrap: false,
+            // theme: 'one-dark-pro',
+            defaultColor: 'custom-light',
+            themes: {
+                'custom-light': customLightTheme,
+                'custom-dark': customDarkTheme,
+                catppuccin: 'catppuccin-mocha',
+                'catppuccin-latte': 'catppuccin-latte',
+            },
+            colorReplacements: {
+                'one-light': {
+                    '#986801': '#ee8f24',
+                    '#C18401': '#eea724',
+                },
+            },
+        },
+    },
+    integrations: [
+        mdx({
+            extendMarkdownConfig: true,
+            remarkPlugins: [remarkMath, remarkSlides],
+            rehypePlugins: [
+                rehypeGitHubCallouts,
+                rehypePropagateTableStyle,
+                rehypeKatex,
+                rehypeMermaidClientSide,
+                rehypeTaskListInteractive,
+                rehypeNotebookCells,
+                rehypeAnsi,
+            ],
+        }),
+        sitemap(),
+    ],
+    vite: {
+        resolve: {
+            alias: {
+                '@': new URL('./src', import.meta.url).pathname,
+            },
+        },
+        css: {
+            // PostCSS handles @import before Vite's resolver, so without
+            // the alias above the "@/styles/*.css" imports in <style>
+            // blocks would fail with ENOENT.
+        },
+        build: {
+            // Workaround: Vite 8's default lightningcss minifier is strict
+            // about nested CSS and rejects patterns that esbuild tolerates
+            // (e.g. :global() inside scoped <style> leaking literal
+            // `:global(.x)` into the bundle). Until those style blocks are
+            // migrated, keep the old esbuild minifier so builds pass.
+            cssMinify: 'esbuild',
+        },
+        server: {
+            // Native file events were missed in this checkout; polling keeps
+            // HMR reliable while checking the tree every half second.
+            watch: { usePolling: true, interval: 500 },
+            // The dev server is intentionally bound to the LAN/tailnet. Keep
+            // Vite's DNS-rebinding protection, but permit this machine's two
+            // names instead of allowing every Host header.
+            allowedHosts: [
+                'mbph',
+                'mbph.tail3e7069.ts.net',
+                'mbpr',
+                'mbpr.tail3e7069.ts.net',
+                'localhost',
+            ],
+        },
+        ssr: {
+            noExternal: [
+                '@webtui/css',
+                '@webtui/theme-catppuccin',
+                '@webtui/theme-custom',
+                '@webtui/plugin-nf',
+            ],
+        },
+    },
+})

@@ -1,0 +1,34 @@
+@layer components {
+    [data-webtui-theme|='custom'],
+    [data-webtui-theme|='sam'],
+    [data-webtui-theme|='nvim'] {
+        h1 {
+            color: var(--h1);
+            /* color: var(--background0) */
+        }
+
+        h2 {
+            color: var(--h2);
+        }
+
+        h3 {
+            color: var(--h3);
+        }
+
+        h4 {
+            color: var(--h4);
+        }
+
+        h5 {
+            color: var(--h5);
+        }
+
+        h6 {
+            color: var(--h6);
+        }
+
+        /* Link styling and the [bracket]-hover effect were moved out of
+           this theme into web/src/styles/global.css so they apply across
+           all themes (Catppuccin, custom, etc.). */
+    }
+}

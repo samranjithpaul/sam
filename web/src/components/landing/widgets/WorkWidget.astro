@@ -1,0 +1,306 @@
+---
+interface Props {
+    accentPool?: string[]
+    randomAccent?: boolean
+}
+const { accentPool, randomAccent = true } = Astro.props as Props
+const works = [
+    {
+        year: '2026',
+        title: 'Pre-Training AuroraGPT on Intel XPUs',
+        href: 'https://www.computer.org/csdl/proceedings-article/sc-w/2026/122100a636/2lkuEi9dZFS',
+        badge: "TPC Workshop at SC '26",
+    },
+    {
+        year: '2026',
+        title: 'GLANCED-IO: I/O Optimization for Deep Learning',
+        href: 'https://doi.org/10.1145/3806645.3807588',
+    },
+    {
+        year: '2026',
+        title: 'Extending µP: Spectral Conditions for Optimizers',
+        href: 'https://arxiv.org/abs/2602.20937',
+    },
+    {
+        year: '2026',
+        title: 'AI-native Research Ecosystem for Particle Physics',
+        href: 'https://arxiv.org/abs/2602.17582',
+    },
+    {
+        year: '2025',
+        title: 'AERIS: Argonne Earth Systems Model',
+        href: 'https://arxiv.org/abs/2509.13523',
+        badge: '✨ Gordon Bell Finalist',
+    },
+    {
+        year: '2025',
+        title: 'Aurora: Argonne\u2019s First Exascale Supercomputer',
+        href: 'https://arxiv.org/abs/2509.08207',
+    },
+    {
+        year: '2025',
+        title: 'HiPerRAG: High-Performance RAG for Scientific Insights',
+        href: 'https://arxiv.org/abs/2505.04846',
+    },
+    {
+        year: '2025',
+        title: 'Automated Tuning for HMC Mass Ratios',
+        href: 'https://www.osti.gov/biblio/2551828',
+    },
+    {
+        year: '2025',
+        title: 'MOFA: Materials for Carbon Capture with GenAI',
+        href: 'https://arxiv.org/abs/2501.10651',
+    },
+    {
+        year: '2024',
+        title: 'MProt-DPO: Multimodal Protein Design',
+        href: 'https://doi.org/10.1109/SC41406.2024.00013',
+        badge: '🌟 Gordon Bell Finalist',
+    },
+    {
+        year: '2024',
+        title: 'Intro to HPC Bootcamp: Energy Justice Projects',
+        href: 'https://jocse.org/downloads/jocse-15-1-10.pdf',
+    },
+    {
+        year: '2024',
+        title: 'Large Transformer Model Training At-Scale',
+        href: 'https://doi.org/10.1145/3639034',
+    },
+    {
+        year: '2023',
+        title: 'MLMC: Machine Learning Monte Carlo',
+        href: 'https://arxiv.org/abs/2312.08936',
+    },
+    {
+        year: '2023',
+        title: 'Protein Generation via Genome-scale Language Models',
+        href: 'https://dl.acm.org/doi/abs/10.1145/3624062.3626087',
+    },
+    {
+        year: '2023',
+        title: 'DeepSpeed4Science Initiative',
+        href: 'https://arxiv.org/abs/2310.04610',
+    },
+    {
+        year: '2023',
+        title: 'LLMs on Novel AI Accelerators',
+        href: 'https://arxiv.org/abs/2310.04607',
+    },
+    {
+        year: '2023',
+        title: 'GenSLMs: Genome-scale Language Models',
+        href: 'https://www.biorxiv.org/content/10.1101/2022.10.10.511571v1.abstract',
+        badge: '🏆 Gordon Bell Special Prize',
+    },
+    {
+        year: '2022',
+        title: 'Lattice QCD and Particle Physics',
+        href: 'https://arxiv.org/abs/2207.07641',
+    },
+    {
+        year: '2022',
+        title: 'Applications of ML to Lattice QFT',
+        href: 'https://arxiv.org/abs/2202.05838',
+    },
+    {
+        year: '2021',
+        title: 'LeapFrogLayers: Trainable Framework for Sampling',
+        href: 'https://arxiv.org/abs/2112.01582',
+    },
+    {
+        year: '2021',
+        title: 'HMC with Normalizing Flows',
+        href: 'https://arxiv.org/abs/2112.01586',
+    },
+    {
+        year: '2021',
+        title: 'Deep Learning Hamiltonian Monte Carlo',
+        href: 'https://arxiv.org/abs/2105.03418',
+    },
+    {
+        year: '2020',
+        title: 'ML and Neural Networks for Field Theory',
+        href: 'https://bit.ly/snowmass_ml2020',
+    },
+]
+---
+
+<column
+    box-="square"
+    pad-="2 1"
+    gap-="0"
+    class="work-widget"
+    tabindex="-1"
+    data-widget-card
+    data-random-accent={String(randomAccent)}
+    data-accent-pool={accentPool?.join(',') ?? undefined}>
+    <span is-="badge" variant-="green" class="ww-title"
+        >&#xf0b1; <a
+            href="https://scholar.google.com/citations?user=vV_1zDwAAAAJ"
+            target="_blank"
+            class="widget-link"><u>w</u>ork</a
+        ></span
+    >
+    <column gap-="0" class="ww-list">
+        {
+            works.map((w) => (
+                <a href={w.href} target="_blank" class="ww-item">
+                    <span class="ww-year">{w.year}</span>
+                    <span class="ww-name">
+                        {w.title}
+                        {w.badge && <span class="ww-badge">{w.badge}</span>}
+                    </span>
+                </a>
+            ))
+        }
+    </column>
+</column>
+
+<style>
+    .work-widget {
+        --widget-accent: var(--purple, var(--mauve, #9a76ce));
+        gap: 1lh;
+        overflow: hidden;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .ww-title {
+        background-image: none;
+        --badge-text: none;
+        --badge-color: none;
+        --color: var(--widget-accent);
+        color: var(--color);
+        background-color: oklch(
+            from var(--color) calc(l * var(--oklch-scale, 0.85)) c h / 0.1
+        );
+        a {
+            color: var(--color);
+            font-weight: bold;
+        }
+    }
+
+    .ww-list {
+        gap: 0;
+        /* Rows need breathing room on touch: the 0.25lh/19px pitch read as
+           cramped on phones. 0.45lh lands near 28px — shy of the last.fm
+           list's 32px, still comfortable to tap. */
+        row-gap: 0.65lh;
+        flex: 1;
+        overflow-x: hidden;
+        overflow-y: auto;
+        min-height: 0;
+        scrollbar-width: thin;
+        scrollbar-color: var(--foreground2) transparent;
+        scrollbar-gutter: stable;
+        margin-block-start: -0.5lh;
+    }
+
+    /* Re-cap on small screens: parent widget switches from bounded grid row
+       (20lh) to flex column with no height — without a cap the 22-item list
+       runs tall enough to push siblings offscreen. */
+    @media (max-width: 1024px) {
+        :global(
+            #widgets-grid.home-grid:not(.intro-v15):not(.intro-v16):not(
+                    .intro-v17
+                ):not(.intro-v18):not(.intro-v19):not(.intro-v20):not(
+                    .intro-v21
+                )
+                .work-widget
+        ),
+        :global(#widgets-grid.intro-in-grid .work-widget) {
+            max-height: min(55vh, 42lh) !important;
+            max-height: min(55dvh, 42lh) !important;
+            overflow: hidden !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        :global(
+            #widgets-grid.home-grid:not(.intro-v15):not(.intro-v16):not(
+                    .intro-v17
+                ):not(.intro-v18):not(.intro-v19):not(.intro-v20):not(
+                    .intro-v21
+                )
+                .work-widget
+                .ww-list
+        ),
+        :global(#widgets-grid.intro-in-grid .work-widget .ww-list) {
+            overflow-y: auto !important;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+        }
+    }
+
+    .ww-item {
+        display: flex;
+        gap: 1ch;
+        align-items: baseline;
+        text-decoration: none;
+        color: var(--foreground1);
+        white-space: nowrap;
+        min-width: 0;
+        flex-shrink: 0;
+        padding: 0 0.5ch;
+        margin-inline: -0.5ch;
+        border-radius: 2px;
+
+        &:hover {
+            color: var(--background0);
+            background: var(--widget-accent) !important;
+            .ww-year {
+                color: color-mix(
+                    in srgb,
+                    var(--background0) 65%,
+                    var(--widget-accent)
+                );
+            }
+            .ww-badge {
+                color: var(--background0);
+                opacity: 0.9;
+            }
+        }
+
+        &:nth-child(even) {
+            background: color-mix(in srgb, var(--foreground0) 4%, transparent);
+        }
+    }
+
+    /* On touch pointers the flush one-line rows (~19-22px) fall under the
+       WCAG 24px tap-target minimum. Grow them only for coarse pointers so
+       desktop keeps its dense TUI listing; center the content in the taller
+       box. lh keeps the target scaling with the font. */
+    @media (pointer: coarse) {
+        .ww-item {
+            min-height: 2lh;
+            padding-block: 0.22lh;
+            align-items: center;
+        }
+    }
+
+    .ww-year {
+        color: var(--foreground2);
+        flex-shrink: 0;
+        width: 4ch;
+    }
+
+    .ww-name {
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ww-badge {
+        color: var(--wbl-accent);
+        margin-left: 1ch;
+        font-size: 0.85em;
+    }
+</style>
+
+<script>
+    import { initWidgetAccentShuffle } from './shuffle-accents'
+    initWidgetAccentShuffle()
+</script>
