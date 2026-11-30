@@ -25,7 +25,7 @@ import 'katex/dist/katex.min.css'
 // preview's source branch instead of the build host's checked-out
 // ref. (Netlify also exposes HEAD, but that's the commit SHA, not a
 // branch name.) Falls back to git rev-parse for local `astro build`.
-let currentBranch = process.env.BRANCH ?? ''
+let currentBranch = process.env.VERCEL_GIT_COMMIT_REF ?? process.env.BRANCH ?? ''
 if (!currentBranch) {
     try {
         const out = execSync('git rev-parse --abbrev-ref HEAD', {
