@@ -46,7 +46,7 @@ export default async function handler(req, res) {
                     signal: AbortSignal.timeout(10000),
                 },
             )
-            if (!response.ok) throw new Error('Authorization unavailable')
+            if (!response.ok) { console.error('Spotify token refresh HTTP', response.status); throw new Error('Authorization unavailable') }
             const data = await response.json()
             token = data.access_token
             refresh = data.refresh_token || refresh || initial
