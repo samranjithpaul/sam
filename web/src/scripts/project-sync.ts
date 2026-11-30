@@ -191,6 +191,7 @@ function render(
 }
 let busy = false
 async function sync() {
+    if (!document.querySelector('[data-project-widget], [data-project-catalog]')) return
     if (busy) return
     busy = true
     let cached: Snapshot | null = null
