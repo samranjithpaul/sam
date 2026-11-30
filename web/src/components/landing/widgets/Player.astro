@@ -46,7 +46,7 @@
 </column>
 
 <script type="module">
-    const root = document.getElementById('stats-widget')
+    let root = document.getElementById('stats-widget')
     const get = id => root?.querySelector(`#${id}`)
     const profile = 'https://open.spotify.com/user/31rlhrybfigiuukotkzfrnb4o2wq'
     let current = null, position = 0, fetchedAt = 0, live = false, busy = false
@@ -58,6 +58,7 @@
         return a
     }
     function progress() {
+        if (!root?.isConnected) return
         const ms=current ? Math.min(current.duration,position+(live?Date.now()-fetchedAt:0)):0
         const width=current?.duration ? ms/current.duration*15:0
         get('progress').style.width=`${width}ch`
@@ -66,7 +67,7 @@
         if (current && ms >= current.duration) { live=false;get('playing').dataset.live='false' }
     }
     async function update() {
-        if(busy || document.hidden) return
+        if(busy || document.hidden || !root?.isConnected) return
         busy=true
         try {
             const response=await fetch('/api/spotify',{signal:AbortSignal.timeout(15000)})
@@ -90,6 +91,7 @@
             get('track-title').textContent='Listening temporarily unavailable';progress()
         } finally {busy=false}
     }
+    document.addEventListener('astro:page-load', () => { root=document.getElementById('stats-widget');update() })
     update();setInterval(update,30000);setInterval(progress,1000)
     document.addEventListener('visibilitychange',()=>{if(!document.hidden) update()})
 </script>

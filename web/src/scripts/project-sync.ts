@@ -24,10 +24,10 @@ const excluded = new Set([
     'Readme_styles',
     'samranjithpaul_E79BDACDAA329F88D944051783462792',
 ])
-const projectTemplate = document
+let projectTemplate = document
     .querySelector('[data-project-widget] a')
     ?.cloneNode(true) as HTMLAnchorElement | undefined
-const starTemplate = document
+let starTemplate = document
     .querySelector('[data-star-widget] a')
     ?.cloneNode(true) as HTMLAnchorElement | undefined
 const cacheKey = 'sam-github-v1'
@@ -171,14 +171,14 @@ function render(
                 a.rel = 'noopener noreferrer'
                 a.querySelector('.ww-year')!.textContent = '★'
                 const name = a.querySelector('.ww-name')!
+                const badge = a.querySelector('.ww-badge')?.cloneNode(true) as
+                    | HTMLElement
+                    | undefined
                 name.textContent = r.full_name
-                name.append(
-                    element(
-                        'span',
-                        r.description || r.language || '',
-                        'ww-badge',
-                    ),
-                )
+                if (badge) {
+                    badge.textContent = r.description || r.language || ''
+                    name.append(badge)
+                }
                 return a
             }),
         )
@@ -245,4 +245,14 @@ setInterval(() => {
 }, ttl)
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) sync()
+})
+
+document.addEventListener('astro:page-load', () => {
+    projectTemplate = document
+        .querySelector('[data-project-widget] a')
+        ?.cloneNode(true) as HTMLAnchorElement | undefined
+    starTemplate = document
+        .querySelector('[data-star-widget] a')
+        ?.cloneNode(true) as HTMLAnchorElement | undefined
+    sync()
 })
